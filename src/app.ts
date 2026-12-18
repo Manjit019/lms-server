@@ -1,0 +1,40 @@
+import { randomUUID } from "node:crypto";
+import Fastify from "fastify";
+import {
+  serializerCompiler,
+  validatorCompiler,
+} from "fastify-type-provider-zod";
+import { env } from "./config/env.js";
+import { healthRoutes } from "./modules/health/health.routes.js";
+import errorHandler from "./plugins/error-handler.js";
+import security from "./plugins/security.js";
+import swagger from "./plugins/swagger.js";
+
+export async function buildApp() {
+  const app = Fastify({
+    logger: {
+      level: env.LOG_LEVEL,
+      redact: ["req.headers.authorization", "req.headers.cookie"],
+      ...(env.NODE_ENV === "development" && {
+        transport: { target: "pino-pretty" },
+      }),
+    },
+    requestIdHeader: "x-request-id",
+    genReqId: () => randomUUID(),
+  });
+
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+
+  app.addHook("onSend", async (request, reply) => {
+    reply.header("x-request-id", request.id);
+  });
+
+  await app.register(errorHandler);
+  await app.register(security);
+  await app.register(swagger);
+
+  await app.register(healthRoutes, { prefix: "/health" });
+
+  return app;
+}
