@@ -1,4 +1,4 @@
-
+import 'dotenv/config';
 import {z} from "zod";
 
 const schema = z.object({
@@ -8,6 +8,9 @@ const schema = z.object({
     LOG_LEVEL : z.enum(['fatal','error','warn','info','debug','trace','silent']).default('info'),
 
     CORS_ORIGINS : z.string().default('http://localhost:3001').transform((s)=> s.split(',').map((o)=> o.trim())),
+
+    DATABASE_URL : z.string().url(),
+    REDIS_URL : z.string().url(),
 });
 
 export const env = schema.parse(process.env);

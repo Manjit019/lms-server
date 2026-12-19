@@ -9,6 +9,8 @@ import { healthRoutes } from "./modules/health/health.routes.js";
 import errorHandler from "./plugins/error-handler.js";
 import security from "./plugins/security.js";
 import swagger from "./plugins/swagger.js";
+import db from "./plugins/db.js";
+import redis from "./plugins/redis.js";
 
 export async function buildApp() {
   const app = Fastify({
@@ -33,6 +35,8 @@ export async function buildApp() {
   await app.register(errorHandler);
   await app.register(security);
   await app.register(swagger);
+  await app.register(db);
+  await app.register(redis);
 
   await app.register(healthRoutes, { prefix: "/health" });
 
