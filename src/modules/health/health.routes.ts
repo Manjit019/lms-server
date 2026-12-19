@@ -6,6 +6,7 @@ const readySchema = z.object({
   checks: z.object({
     database: z.enum(["up", "down"]),
     redis: z.enum(["up", "down"]),
+    storage: z.enum(["up", "down"]),
   }),
 });
 
@@ -48,9 +49,10 @@ export const healthRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (_request, reply) => {
-      const [database, redis] = await Promise.all([
+      const [database, redis, storage] = await Promise.all([
         isUp(() => app.prisma.$queryRaw`SELECT 1`),
         isUp(() => app.redis.ping()),
+        isUp(() => app.storage.ping()),
       ]);
       const ok = database && redis;
 
@@ -59,6 +61,7 @@ export const healthRoutes: FastifyPluginAsyncZod = async (app) => {
         checks: {
           database: database ? "up" : "down",
           redis: redis ? "up" : "down",
+          storage: storage ? "up" : "down",
         },
       });
     },

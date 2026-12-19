@@ -21,7 +21,11 @@ describe("foundation", () => {
   it("GET /health/ready reports database and redis as up", async () => {
     const res = await app.inject({ method: "GET", url: "/health/ready" });
     expect(res.statusCode).toBe(200);
-    expect(res.json().checks).toEqual({ database: "up", redis: "up" });
+    expect(res.json().checks).toEqual({
+      database: "up",
+      redis: "up",
+      storage: "up",
+    });
   });
 
   it("unknown routes return the standard JSON error with a request id", async () => {

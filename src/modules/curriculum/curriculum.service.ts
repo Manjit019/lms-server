@@ -36,7 +36,7 @@ const toLesson = (l: Lesson) => ({
   updatedAt: l.updatedAt.toISOString(),
 });
 
-async function requireVisibleCourse(db: Db, ctx: Ctx, courseId: string) {
+export async function requireVisibleCourse(db: Db, ctx: Ctx, courseId: string) {
   const course = await coursesRepository.findById(db, courseId);
   if (
     !course ||

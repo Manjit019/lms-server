@@ -18,6 +18,9 @@ import tenant from "./plugins/tenant.js";
 import { organizationRoutes } from "./modules/organizations/organizations.routes.js";
 import { courseRoutes } from "./modules/courses/courses.routes.js";
 import { curriculumRoutes } from "./modules/curriculum/curriculum.routes.js";
+import storage from "./plugins/storage.js";
+import multipart from "./plugins/multipart.js";
+import { attachmentRoutes } from "./modules/attachments/attachments.routes.js";
 
 export async function buildApp() {
   const app = Fastify({
@@ -47,12 +50,17 @@ export async function buildApp() {
   await app.register(rateLimit);
   await app.register(auth);
   await app.register(tenant);
+  await app.register(storage);
+  await app.register(multipart);
 
   await app.register(healthRoutes, { prefix: "/health" });
   await app.register(authRoutes, { prefix: "/api/v1/auth" });
   await app.register(organizationRoutes, { prefix: "/api/v1/orgs" });
   await app.register(courseRoutes, { prefix: "/api/v1/orgs/:orgId/courses" });
   await app.register(curriculumRoutes, {
+    prefix: "/api/v1/orgs/:orgId/courses/:courseId",
+  });
+  await app.register(attachmentRoutes, {
     prefix: "/api/v1/orgs/:orgId/courses/:courseId",
   });
 

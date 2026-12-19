@@ -33,6 +33,16 @@ services:
       timeout: 3s
       retries: 10
 
+  seaweedfs : 
+     image: chrislusf/seaweedfs:latest
+     restart: unless-stopped
+     command: mini -dir=/data -s3.config=/etc/seaweedfs/s3config.json -bucket=lms-files
+     ports:
+       - '8333:8333'
+     volumes :
+      - ./docker/seaweedfs/s3config.json:/etc/seaweedfs/s3config.json:ro
+      - seaweedfs_data:/data
 volumes:
   postgres_data:
   redis_data:
+  seaweedfs_data:
