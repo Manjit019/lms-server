@@ -17,6 +17,7 @@ const schema = z.object({
     .transform((s) => s.split(",").map((o) => o.trim())),
 
   DATABASE_URL: z.string().url(),
+  DATABASE_APP_URL: z.string().url(),
   REDIS_URL: z.string().url(),
 
   JWT_ACCESS_SECRET: z.string().min(32),

@@ -16,6 +16,7 @@ import auth from "./plugins/auth.js";
 import { authRoutes } from "./modules/auth/auth.routes.js";
 import tenant from "./plugins/tenant.js";
 import { organizationRoutes } from "./modules/organizations/organizations.routes.js";
+import { courseRoutes } from "./modules/courses/courses.routes.js";
 
 export async function buildApp() {
   const app = Fastify({
@@ -49,6 +50,7 @@ export async function buildApp() {
   await app.register(healthRoutes, { prefix: "/health" });
   await app.register(authRoutes, { prefix: "/api/v1/auth" });
   await app.register(organizationRoutes, { prefix: "/api/v1/orgs" });
+  await app.register(courseRoutes, { prefix: "/api/v1/orgs/:orgId/courses" });
 
   return app;
 }

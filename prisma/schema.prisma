@@ -23,6 +23,14 @@ enum OrgRole {
   @@map("org_role")
 }
 
+enum CourseStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+
+  @@map("course_status")
+}
+
 model User {
   id           String     @id @default(uuid(7)) @db.Uuid
   email        String     @unique
@@ -34,6 +42,7 @@ model User {
 
   refreshTokens RefreshToken[]
   memberships   Membership[]
+  createdCourses Course[]
 
   @@map("users")
 }
@@ -64,6 +73,7 @@ model Organization {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   memberships Membership[]
+  courses Course[]
 
   @@map("organizations")
 }
@@ -82,4 +92,24 @@ model Membership {
   @@unique([orgId, userId])
   @@index([userId])
   @@map("memberships")
+}
+
+model Course {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  orgId       String       @map("org_id") @db.Uuid
+  title       String
+  slug        String
+  summary     String?
+  status      CourseStatus @default(DRAFT)
+  publishedAt DateTime?    @map("published_at")
+  createdById String?      @map("created_by_id") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  createdBy User?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([orgId, slug])
+  @@index([orgId, status])
+  @@map("courses")
 }
