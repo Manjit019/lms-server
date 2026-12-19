@@ -6,11 +6,12 @@ import type {
 } from "../../generated/prisma/client.js";
 import { isUniqueViolation } from "../../shared/db/errors.js";
 import { withTenant, type Db } from "../../shared/db/tenant.js";
-import { AppError, NotFoundError } from "../../shared/errors/app-error.js";
+import { AppError, BadRequestError, NotFoundError } from "../../shared/errors/app-error.js";
 import { toPage } from "../../shared/pagination.js";
 import { requireVisibleCourse } from "../courses/courses.access.js";
 import { coursesRepository } from "../courses/courses.repository.js";
 import { curriculumRepository } from "../curriculum/curriculum.repository.js";
+import { progressOf, syncEnrollmentStatus } from "./enrollments.progress.js";
 import { enrollmentsRepository as repo } from "./enrollments.repository.js";
 
 type Ctx = { orgId: string; role: OrgRole; userId: string };
@@ -18,11 +19,6 @@ type Ctx = { orgId: string; role: OrgRole; userId: string };
 const notEnrolled = () =>
   new AppError(403, "NOT_ENROLLED", "Enroll in this course to track progress");
 
-const progressOf = (done: number, total: number) => ({
-  completedLessons: done,
-  totalLessons: total,
-  percent: total > 0 ? Math.round((done * 100) / total) : 0,
-});
 
 const toEnrollment = (
   e: Enrollment,
@@ -41,34 +37,6 @@ export function createEnrollmentsService(prisma: PrismaClient) {
   const run = <T>(ctx: Ctx, fn: (db: Db) => Promise<T>) =>
     withTenant(prisma, ctx.orgId, fn);
 
-  async function syncStatus(db: Db, enrollment: Enrollment) {
-    const total = await repo.countLessons(db, enrollment.courseId);
-    const completedLessonIds = await repo.completedLessonIds(
-      db,
-      enrollment.courseId,
-      enrollment.userId,
-    );
-    const complete = total > 0 && completedLessonIds.length === total;
-
-    let current = enrollment;
-    if (complete && enrollment.status !== "COMPLETED") {
-      current = await repo.update(db, enrollment.id, {
-        status: "COMPLETED",
-        completedAt: new Date(),
-      });
-    } else if (!complete && enrollment.status === "COMPLETED") {
-      current = await repo.update(db, enrollment.id, {
-        status: "ACTIVE",
-        completedAt: null,
-      });
-    }
-    return {
-      enrollment: current,
-      completedLessonIds,
-      progress: progressOf(completedLessonIds.length, total),
-    };
-  }
-
   // Shared by self-enrollment and staff enrollment. Idempotent; re-enrolling a
   // dropped learner keeps their earlier progress.
   async function enrollUser(ctx: Ctx, courseId: string, userId: string) {
@@ -80,7 +48,7 @@ export function createEnrollmentsService(prisma: PrismaClient) {
 
         const existing = await repo.find(db, courseId, userId);
         if (existing && existing.status !== "DROPPED") {
-          const synced = await syncStatus(db, existing);
+          const synced = await syncEnrollmentStatus(db, existing);
           return {
             created: false,
             view: toEnrollment(synced.enrollment, synced.progress),
@@ -92,7 +60,7 @@ export function createEnrollmentsService(prisma: PrismaClient) {
               completedAt: null,
             })
           : await repo.create(db, { orgId: ctx.orgId, courseId, userId });
-        const synced = await syncStatus(db, enrollment);
+        const synced = await syncEnrollmentStatus(db, enrollment);
         return {
           created: true,
           view: toEnrollment(synced.enrollment, synced.progress),
@@ -147,7 +115,7 @@ export function createEnrollmentsService(prisma: PrismaClient) {
         if (!existing || existing.status === "DROPPED") {
           throw new NotFoundError("You are not enrolled in this course");
         }
-        const synced = await syncStatus(db, existing);
+        const synced = await syncEnrollmentStatus(db, existing);
         return {
           ...toEnrollment(synced.enrollment, synced.progress),
           completedLessonIds: synced.completedLessonIds,
@@ -197,8 +165,16 @@ export function createEnrollmentsService(prisma: PrismaClient) {
         const enrollment = await repo.find(db, courseId, ctx.userId);
         if (!enrollment || enrollment.status === "DROPPED") throw notEnrolled();
 
-        if (!(await curriculumRepository.findLesson(db, courseId, lessonId))) {
-          throw new NotFoundError("Lesson not found");
+        const lesson = await curriculumRepository.findLesson(
+          db,
+          courseId,
+          lessonId,
+        );
+        if (!lesson) throw new NotFoundError("Lesson not found");
+        if (lesson.type === "QUIZ") {
+          throw new BadRequestError(
+            "Quiz lessons are completed by passing the quiz",
+          );
         }
 
         if (completed) {
@@ -212,7 +188,7 @@ export function createEnrollmentsService(prisma: PrismaClient) {
           await repo.markIncomplete(db, lessonId, ctx.userId);
         }
 
-        const synced = await syncStatus(db, enrollment);
+        const synced = await syncEnrollmentStatus(db, enrollment);
         return { status: synced.enrollment.status, progress: synced.progress };
       });
     },

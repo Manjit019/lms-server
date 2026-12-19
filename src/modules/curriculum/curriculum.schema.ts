@@ -8,7 +8,7 @@ export const lessonParamsSchema = courseParamsSchema.extend({
   lessonId: z.string().uuid(),
 });
 
-export const lessonTypeSchema = z.enum(["TEXT", "VIDEO"]);
+export const lessonTypeSchema = z.enum(["TEXT", "VIDEO", "QUIZ"]);
 
 const title = z.string().trim().min(1).max(200);
 const content = z.string().max(100_000);

@@ -34,6 +34,7 @@ enum CourseStatus {
 enum LessonType {
   TEXT
   VIDEO
+  QUIZ
 
   @@map("lesson_type")
 }
@@ -45,6 +46,22 @@ enum EnrollmentStatus {
 
   @@map("enrollment_status")
 }
+
+enum QuestionType {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+  SHORT_ANSWER
+
+  @@map("question_type")
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+
+  @@map("attempt_status")
+}
+
 
 model User {
   id           String     @id @default(uuid(7)) @db.Uuid
@@ -171,6 +188,7 @@ model Lesson {
 
   attachments Attachment[]
   progress LessonProgress[]
+  quizzes Quiz[]
 
   @@unique([id, orgId, courseId])
   @@index([sectionId, position])
@@ -210,6 +228,7 @@ model Enrollment {
   course     Course           @relation(fields: [courseId, orgId], references: [id, orgId], onDelete: Cascade)
   membership Membership       @relation(fields: [orgId, userId], references: [orgId, userId], onDelete: Cascade)
   progress   LessonProgress[]
+  quizAttempts QuizAttempt[]
 
   @@unique([orgId, courseId, userId])
   @@index([courseId, status])
@@ -231,4 +250,87 @@ model LessonProgress {
   @@unique([lessonId, userId])
   @@index([courseId, userId])
   @@map("lesson_progress")
+}
+
+model Quiz {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  orgId            String   @map("org_id") @db.Uuid
+  courseId         String   @map("course_id") @db.Uuid
+  lessonId         String   @unique @map("lesson_id") @db.Uuid
+  passingPercent   Int      @default(70) @map("passing_percent")
+  maxAttempts      Int?     @map("max_attempts")
+  timeLimitMinutes Int?     @map("time_limit_minutes")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  lesson    Lesson        @relation(fields: [lessonId, orgId, courseId], references: [id, orgId, courseId], onDelete: Cascade)
+  questions Question[]
+  attempts  QuizAttempt[]
+
+  @@unique([id, orgId, courseId])
+  @@map("quizzes")
+}
+
+model Question {
+  id              String       @id @default(uuid(7)) @db.Uuid
+  orgId           String       @map("org_id") @db.Uuid
+  courseId        String       @map("course_id") @db.Uuid
+  quizId          String       @map("quiz_id") @db.Uuid
+  type            QuestionType
+  prompt          String
+  explanation     String?
+  points          Int          @default(1)
+  position        Int
+  acceptedAnswers String[]     @default([]) @map("accepted_answers")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  quiz    Quiz             @relation(fields: [quizId, orgId, courseId], references: [id, orgId, courseId], onDelete: Cascade)
+  options QuestionOption[]
+
+  @@unique([id, orgId, courseId])
+  @@index([quizId, position])
+  @@map("questions")
+}
+
+model QuestionOption {
+  id         String  @id @default(uuid(7)) @db.Uuid
+  orgId      String  @map("org_id") @db.Uuid
+  courseId   String  @map("course_id") @db.Uuid
+  questionId String  @map("question_id") @db.Uuid
+  text       String
+  isCorrect  Boolean @map("is_correct")
+  position   Int
+
+  question Question @relation(fields: [questionId, orgId, courseId], references: [id, orgId, courseId], onDelete: Cascade)
+
+  @@index([questionId, position])
+  @@map("question_options")
+}
+
+model QuizAttempt {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  orgId         String        @map("org_id") @db.Uuid
+  courseId      String        @map("course_id") @db.Uuid
+  quizId        String        @map("quiz_id") @db.Uuid
+  userId        String        @map("user_id") @db.Uuid
+  attemptNumber Int           @map("attempt_number")
+  status        AttemptStatus @default(IN_PROGRESS)
+  startedAt     DateTime      @default(now()) @map("started_at")
+  expiresAt     DateTime?     @map("expires_at")
+  submittedAt   DateTime?     @map("submitted_at")
+  scorePoints   Int?          @map("score_points")
+  maxPoints     Int?          @map("max_points")
+  scorePercent  Int?          @map("score_percent")
+  passed        Boolean?
+  timedOut      Boolean       @default(false) @map("timed_out")
+  answers       Json?
+  results       Json?
+
+  quiz       Quiz       @relation(fields: [quizId, orgId, courseId], references: [id, orgId, courseId], onDelete: Cascade)
+  enrollment Enrollment @relation(fields: [orgId, courseId, userId], references: [orgId, courseId, userId], onDelete: Cascade)
+
+  @@unique([quizId, userId, attemptNumber])
+  @@index([quizId, userId])
+  @@map("quiz_attempts")
 }

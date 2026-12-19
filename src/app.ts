@@ -22,6 +22,7 @@ import storage from "./plugins/storage.js";
 import multipart from "./plugins/multipart.js";
 import { attachmentRoutes } from "./modules/attachments/attachments.routes.js";
 import { enrollmentRoutes } from "./modules/enrollments/enrollments.routes.js";
+import { quizRoutes } from "./modules/quizzes/quizzes.routes.js";
 
 export async function buildApp() {
   const app = Fastify({
@@ -65,6 +66,10 @@ export async function buildApp() {
     prefix: "/api/v1/orgs/:orgId/courses/:courseId",
   });
   await app.register(enrollmentRoutes, {
+    prefix: "/api/v1/orgs/:orgId/courses/:courseId",
+  });
+
+  await app.register(quizRoutes, {
     prefix: "/api/v1/orgs/:orgId/courses/:courseId",
   });
 
