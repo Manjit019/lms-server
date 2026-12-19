@@ -11,6 +11,9 @@ import security from "./plugins/security.js";
 import swagger from "./plugins/swagger.js";
 import db from "./plugins/db.js";
 import redis from "./plugins/redis.js";
+import rateLimit from "./plugins/rate-limit.js";
+import auth from "./plugins/auth.js";
+import { authRoutes } from "./modules/auth/auth.routes.js";
 
 export async function buildApp() {
   const app = Fastify({
@@ -37,8 +40,11 @@ export async function buildApp() {
   await app.register(swagger);
   await app.register(db);
   await app.register(redis);
+  await app.register(rateLimit);
+  await app.register(auth);
 
   await app.register(healthRoutes, { prefix: "/health" });
+  await app.register(authRoutes, { prefix: "/api/v1/auth" });
 
   return app;
 }

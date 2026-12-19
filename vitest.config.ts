@@ -1,5 +1,5 @@
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  test: { env: { LOG_LEVEL: "silent" } },
+  test: { env: { LOG_LEVEL: "silent", RATE_LIMIT_ENABLED: "false" } },
 });
