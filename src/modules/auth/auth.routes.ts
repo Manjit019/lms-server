@@ -3,6 +3,7 @@ import { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { createAuthService } from "./auth.service.js";
 import { authResponseSchema, loginBodySchema, refreshBodySchema, registerBodySchema, tokensResponseSchema } from "./auth.schema.js";
 import { publicUserSchema } from "../users/users.schema.js";
+import { randomUUID } from "node:crypto";
 
 
 const clientMeta = (request : FastifyRequest) => ({
@@ -11,7 +12,7 @@ const clientMeta = (request : FastifyRequest) => ({
 });
 
 export const authRoutes : FastifyPluginAsyncZod = async (app) => {
-    const service = createAuthService(app.prisma, (userId,sessionId) => app.jwt.sign({sub : userId , sid : sessionId}));
+    const service = createAuthService(app.prisma,app.redis, (userId,sessionId) => app.jwt.sign({sub : userId , sid : sessionId},{jti : randomUUID()}));
 
     app.post('/register',{
         config : { rateLimit : { max : 5 , timeWindow : '1 minute'}},

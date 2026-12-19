@@ -5,6 +5,7 @@ import { env } from "../../config/env.js";
 import { generateOpaqueToken, hashToken } from "./auth.tokens.js";
 import { randomUUID } from "node:crypto";
 import { ConflictError, UnauthorizedError } from "../../shared/errors/app-error.js";
+import type {Redis} from "ioredis";
 
 type ClientMeta = {
   ip?: string;
@@ -15,6 +16,7 @@ const DUMMY_HASH = await hash("dummy_password_hash");
 
 export function createAuthService(
   prisma: PrismaClient,
+  redis : Redis,
   signAccessToken: (userId: string, sessionId : string) => string,
 ) {
   const users = createUsersRepository(prisma);
@@ -44,10 +46,18 @@ export function createAuthService(
     };
   }
 
-  const revokeFamily = (familyId : string) => prisma.refreshToken.updateMany({
-    where : {familyId , revokedAt : null},
-    data : {revokedAt : new Date() },
-  });
+  const revokeFamily = async (familyId: string) => {
+    await prisma.refreshToken.updateMany({
+      where: { familyId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    await redis.set(
+      `revoked:sid:${familyId}`,
+      "1",
+      "EX",
+      env.ACCESS_TOKEN_TTL_SECONDS,
+    );
+  };
 
   return {
     async register(input : {email : string; password : string ; name : string},meta : ClientMeta){

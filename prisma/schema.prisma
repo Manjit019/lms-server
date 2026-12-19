@@ -14,6 +14,15 @@ enum UserStatus {
     @@map("user_status")
 }
 
+enum OrgRole {
+  OWNER
+  ADMIN
+  INSTRUCTOR
+  LEARNER
+
+  @@map("org_role")
+}
+
 model User {
   id           String     @id @default(uuid(7)) @db.Uuid
   email        String     @unique
@@ -24,6 +33,7 @@ model User {
   updatedAt    DateTime   @updatedAt @map("updated_at")
 
   refreshTokens RefreshToken[]
+  memberships   Membership[]
 
   @@map("users")
 }
@@ -44,4 +54,32 @@ model RefreshToken {
   @@index([userId])
   @@index([familyId])
   @@map("refresh_tokens")
+}
+
+model Organization {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  memberships Membership[]
+
+  @@map("organizations")
+}
+
+model Membership {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  orgId     String   @map("org_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  role      OrgRole
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, userId])
+  @@index([userId])
+  @@map("memberships")
 }

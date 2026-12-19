@@ -81,4 +81,19 @@ describe("auth", () => {
     const afterReuse = await post("/refresh", { refreshToken: secondRefresh });
     expect(afterReuse.statusCode).toBe(401);
   });
+
+  it("invalidates access tokens immediately on logout", async () => {
+    const login = await post("/login", { email, password });
+    const { accessToken, refreshToken } = login.json();
+    const me = () =>
+      app.inject({
+        method: "GET",
+        url: "/api/v1/auth/me",
+        headers: { authorization: `Bearer ${accessToken}` },
+      });
+
+    expect((await me()).statusCode).toBe(200);
+    expect((await post("/logout", { refreshToken })).statusCode).toBe(204);
+    expect((await me()).statusCode).toBe(401);
+  });
 });

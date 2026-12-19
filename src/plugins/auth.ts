@@ -31,7 +31,14 @@ export default fp(
             } catch {
                 throw new UnauthorizedError('Invalid or expired access token');
             }
+
+            if (
+              !request.user.sid ||
+              (await app.redis.exists(`revoked:sid:${request.user.sid}`))
+            ) {
+              throw new UnauthorizedError("Session is no longer valid");
+            }
         });
     },
-    {name : 'auth'},
+    {name : 'auth', dependencies : ['redis']},
 )
