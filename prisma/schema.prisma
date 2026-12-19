@@ -31,6 +31,13 @@ enum CourseStatus {
   @@map("course_status")
 }
 
+enum LessonType {
+  TEXT
+  VIDEO
+
+  @@map("lesson_type")
+}
+
 model User {
   id           String     @id @default(uuid(7)) @db.Uuid
   email        String     @unique
@@ -109,7 +116,48 @@ model Course {
   org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   createdBy User?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
+  sections Section[]
+
   @@unique([orgId, slug])
+  @@unique([id,orgId])
   @@index([orgId, status])
   @@map("courses")
+}
+
+model Section {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  orgId     String   @map("org_id") @db.Uuid
+  courseId  String   @map("course_id") @db.Uuid
+  title     String
+  position  Int
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  course  Course   @relation(fields: [courseId, orgId], references: [id, orgId], onDelete: Cascade)
+  lessons Lesson[]
+
+  @@unique([id, orgId, courseId])
+  @@index([courseId, position])
+  @@map("sections")
+}
+
+model Lesson {
+  id              String     @id @default(uuid(7)) @db.Uuid
+  orgId           String     @map("org_id") @db.Uuid
+  courseId        String     @map("course_id") @db.Uuid
+  sectionId       String     @map("section_id") @db.Uuid
+  title           String
+  type            LessonType
+  content         String?
+  videoUrl        String?    @map("video_url")
+  durationSeconds Int?       @map("duration_seconds")
+  position        Int
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  section Section @relation(fields: [sectionId, orgId, courseId], references: [id, orgId, courseId], onDelete: Cascade)
+
+  @@index([sectionId, position])
+  @@index([courseId])
+  @@map("lessons")
 }
