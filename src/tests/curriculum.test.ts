@@ -206,8 +206,15 @@ describe("curriculum", () => {
     );
     expect(
       (await call("GET", `${base}/lessons/${videoId}`, token.l)).statusCode,
-    ).toBe(200);
+    ).toBe(403);
 
+    expect((await call("POST", `${base}/enroll`, token.l)).statusCode).toBe(
+      201,
+    );
+    expect(
+      (await call("GET", `${base}/lessons/${videoId}`, token.l)).statusCode,
+    ).toBe(200);
+    
     const edit = await call("POST", `${base}/sections`, token.l, {
       title: "Nope",
     });

@@ -4,13 +4,12 @@ import type {
   PrismaClient,
   Section,
 } from "../../generated/prisma/client.js";
-import { hasPermission } from "../../shared/auth/permissions.js";
 import { withTenant, type Db } from "../../shared/db/tenant.js";
 import {
   BadRequestError,
   NotFoundError,
 } from "../../shared/errors/app-error.js";
-import { coursesRepository } from "../courses/courses.repository.js";
+import { requireContentAccess, requireVisibleCourse } from "../courses/courses.access.js";
 import { curriculumRepository as repo } from "./curriculum.repository.js";
 
 type Ctx = { orgId: string; role: OrgRole };
@@ -35,16 +34,6 @@ const toLesson = (l: Lesson) => ({
   createdAt: l.createdAt.toISOString(),
   updatedAt: l.updatedAt.toISOString(),
 });
-
-export async function requireVisibleCourse(db: Db, ctx: Ctx, courseId: string) {
-  const course = await coursesRepository.findById(db, courseId);
-  if (
-    !course ||
-    (course.status !== "PUBLISHED" && !hasPermission(ctx.role, "courses:write"))
-  ) {
-    throw new NotFoundError("Course not found");
-  }
-}
 
 // Every edit starts here: confirms the course exists and serializes concurrent edits
 async function lockForEdit(db: Db, courseId: string) {
@@ -188,9 +177,13 @@ export function createCurriculumService(prisma: PrismaClient) {
       });
     },
 
-    getLesson(ctx: Ctx, courseId: string, lessonId: string) {
+    getLesson(
+      ctx: Ctx & { userId: string },
+      courseId: string,
+      lessonId: string,
+    ) {
       return run(ctx, async (db) => {
-        await requireVisibleCourse(db, ctx, courseId);
+        await requireContentAccess(db, ctx, courseId);
         const lesson = await repo.findLesson(db, courseId, lessonId);
         if (!lesson) throw new NotFoundError("Lesson not found");
         return toLesson(lesson);

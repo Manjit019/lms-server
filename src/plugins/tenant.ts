@@ -4,7 +4,7 @@ import { hasPermission, type Permission } from "../shared/auth/permissions.js";
 import fp from 'fastify-plugin';
 import { ForbiddenError, NotFoundError } from "../shared/errors/app-error.js";
 
-type Tenant = { orgId: string; role: OrgRole };
+type Tenant = { orgId: string; role: OrgRole; userId:string };
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -39,7 +39,7 @@ export default fp(
             if (!hasPermission(membership.role, permission))
               throw new ForbiddenError();
 
-            request.tenant = { orgId, role: membership.role };
+            request.tenant = { orgId, role: membership.role ,userId : request.user.sub};
           };
         });
     },

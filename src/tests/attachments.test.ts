@@ -182,6 +182,12 @@ describe("attachments", () => {
   let downloadUrl = "";
 
   it("gives learners a working, forced-download URL", async () => {
+
+    // Attachments are gated behind enrollment too
+    const locked = await call('GET', `${base}/attachments/${attachmentId}/download`, token.l);
+    expect(locked.statusCode).toBe(403);
+    expect((await call('POST', `${base}/enroll`, token.l)).statusCode).toBe(201);
+
     const res = await call(
       "GET",
       `${base}/attachments/${attachmentId}/download`,
@@ -195,6 +201,7 @@ describe("attachments", () => {
     expect(Buffer.from(await file.arrayBuffer()).equals(fileBytes)).toBe(true);
     expect(file.headers.get("content-disposition")).toContain("attachment");
     expect(file.headers.get("content-disposition")).toContain("notes.pdf");
+    
   });
 
   it("keeps tenants apart", async () => {

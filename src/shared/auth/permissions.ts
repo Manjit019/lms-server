@@ -8,7 +8,9 @@ export type Permission =
   | "courses:read"
   | "courses:write"
   | "courses:publish"
-  | "courses:delete";
+  | "courses:delete"
+  | 'enrollments:read' 
+  | 'enrollments:manage';
 
 export const roleRank: Record<OrgRole, number> = {
     LEARNER: 1,
@@ -19,7 +21,13 @@ export const roleRank: Record<OrgRole, number> = {
 
 const rolePermissions: Record<OrgRole, readonly Permission[]> = {
   LEARNER: ["org:read", "courses:read"],
-  INSTRUCTOR: ["org:read", "members:read", "courses:read", "courses:write"],
+  INSTRUCTOR: [
+    "org:read",
+    "members:read",
+    "courses:read",
+    "courses:write",
+    "enrollments:read",
+  ],
   ADMIN: [
     "org:read",
     "org:update",
@@ -29,6 +37,8 @@ const rolePermissions: Record<OrgRole, readonly Permission[]> = {
     "courses:write",
     "courses:publish",
     "courses:delete",
+    "enrollments:read",
+    "enrollments:manage",
   ],
   OWNER: [
     "org:read",
@@ -39,8 +49,9 @@ const rolePermissions: Record<OrgRole, readonly Permission[]> = {
     "courses:write",
     "courses:publish",
     "courses:delete",
+    "enrollments:read",
+    "enrollments:manage",
   ],
 };
-
 export const hasPermission = (role: OrgRole, permission: Permission) =>
   rolePermissions[role].includes(permission);

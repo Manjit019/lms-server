@@ -6,14 +6,14 @@ import { Attachment, PrismaClient } from "../../generated/prisma/client.js";
 import type { StorageService } from "../../infra/storage/storage.js";
 import type { FastifyBaseLogger } from "fastify";
 import { type Db, withTenant } from "../../shared/db/tenant.js";
-import { requireVisibleCourse } from "../curriculum/curriculum.service.js";
 import { curriculumRepository } from "../curriculum/curriculum.repository.js";
 import { attachmentsRepository as repo } from "./attachments.repository.js";
 import { ALLOWED_CONTENT_TYPES } from "./attachments.schema.js";
 import { randomUUID } from "node:crypto";
+import { requireContentAccess } from "../courses/courses.access.js";
 
 
-type Ctx = { orgId: string; role: OrgRole };
+type Ctx = { orgId: string; role: OrgRole ; userId : string };
 
 export type IncomingFile = {
   stream: Readable & { truncated?: boolean };
@@ -59,7 +59,7 @@ export function createAttachmentsService(
   return {
     async list(ctx: Ctx, courseId: string, lessonId: string) {
       return run(ctx, async (db) => {
-        await requireVisibleCourse(db, ctx, courseId);
+        await requireContentAccess(db, ctx, courseId);
         if (!(await curriculumRepository.findLesson(db, courseId, lessonId))) {
           throw new NotFoundError("Lesson not found");
         }
@@ -147,7 +147,7 @@ export function createAttachmentsService(
 
     async downloadUrl(ctx: Ctx, courseId: string, attachmentId: string) {
       const attachment = await run(ctx, async (db) => {
-        await requireVisibleCourse(db, ctx, courseId);
+        await requireContentAccess(db, ctx, courseId);
         const found = await repo.findById(db, courseId, attachmentId);
         if (!found) throw new NotFoundError("Attachment not found");
         return found;

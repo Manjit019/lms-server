@@ -38,6 +38,14 @@ enum LessonType {
   @@map("lesson_type")
 }
 
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  DROPPED
+
+  @@map("enrollment_status")
+}
+
 model User {
   id           String     @id @default(uuid(7)) @db.Uuid
   email        String     @unique
@@ -97,6 +105,8 @@ model Membership {
   org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  enrollments Enrollment[]
+
   @@unique([orgId, userId])
   @@index([userId])
   @@map("memberships")
@@ -118,6 +128,7 @@ model Course {
   createdBy User?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
   sections Section[]
+  enrollments Enrollment[]
 
   @@unique([orgId, slug])
   @@unique([id,orgId])
@@ -159,6 +170,7 @@ model Lesson {
   section Section @relation(fields: [sectionId, orgId, courseId], references: [id, orgId, courseId], onDelete: Cascade)
 
   attachments Attachment[]
+  progress LessonProgress[]
 
   @@unique([id, orgId, courseId])
   @@index([sectionId, position])
@@ -183,4 +195,40 @@ model Attachment {
 
   @@index([lessonId])
   @@map("attachments")
+}
+
+model Enrollment {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  orgId       String           @map("org_id") @db.Uuid
+  courseId    String           @map("course_id") @db.Uuid
+  userId      String           @map("user_id") @db.Uuid
+  status      EnrollmentStatus @default(ACTIVE)
+  enrolledAt  DateTime         @default(now()) @map("enrolled_at")
+  completedAt DateTime?        @map("completed_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  course     Course           @relation(fields: [courseId, orgId], references: [id, orgId], onDelete: Cascade)
+  membership Membership       @relation(fields: [orgId, userId], references: [orgId, userId], onDelete: Cascade)
+  progress   LessonProgress[]
+
+  @@unique([orgId, courseId, userId])
+  @@index([courseId, status])
+  @@index([userId])
+  @@map("enrollments")
+}
+
+model LessonProgress {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  orgId       String   @map("org_id") @db.Uuid
+  courseId    String   @map("course_id") @db.Uuid
+  lessonId    String   @map("lesson_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  completedAt DateTime @default(now()) @map("completed_at")
+
+  lesson     Lesson     @relation(fields: [lessonId, orgId, courseId], references: [id, orgId, courseId], onDelete: Cascade)
+  enrollment Enrollment @relation(fields: [orgId, courseId, userId], references: [orgId, courseId, userId], onDelete: Cascade)
+
+  @@unique([lessonId, userId])
+  @@index([courseId, userId])
+  @@map("lesson_progress")
 }

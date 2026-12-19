@@ -21,6 +21,7 @@ import { curriculumRoutes } from "./modules/curriculum/curriculum.routes.js";
 import storage from "./plugins/storage.js";
 import multipart from "./plugins/multipart.js";
 import { attachmentRoutes } from "./modules/attachments/attachments.routes.js";
+import { enrollmentRoutes } from "./modules/enrollments/enrollments.routes.js";
 
 export async function buildApp() {
   const app = Fastify({
@@ -61,6 +62,9 @@ export async function buildApp() {
     prefix: "/api/v1/orgs/:orgId/courses/:courseId",
   });
   await app.register(attachmentRoutes, {
+    prefix: "/api/v1/orgs/:orgId/courses/:courseId",
+  });
+  await app.register(enrollmentRoutes, {
     prefix: "/api/v1/orgs/:orgId/courses/:courseId",
   });
 
