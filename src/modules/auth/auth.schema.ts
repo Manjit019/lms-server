@@ -1,5 +1,5 @@
-import { z } from "zod";
-import { publicUserSchema } from "../users/users.schema.js";
+import { z } from 'zod';
+import { publicUserSchema } from '../users/users.schema.js';
 
 const email = z.string().trim().toLowerCase().email().max(254);
 

@@ -1,5 +1,5 @@
-import { z } from "zod";
-import { courseParamsSchema } from "../courses/courses.schema.js";
+import { z } from 'zod';
+import { courseParamsSchema } from '../courses/courses.schema.js';
 
 export const sectionParamsSchema = courseParamsSchema.extend({
   sectionId: z.string().uuid(),
@@ -8,7 +8,7 @@ export const lessonParamsSchema = courseParamsSchema.extend({
   lessonId: z.string().uuid(),
 });
 
-export const lessonTypeSchema = z.enum(["TEXT", "VIDEO", "QUIZ"]);
+export const lessonTypeSchema = z.enum(['TEXT', 'VIDEO', 'QUIZ']);
 
 const title = z.string().trim().min(1).max(200);
 const content = z.string().max(100_000);
@@ -18,14 +18,14 @@ const videoUrl = z
   .trim()
   .url()
   .max(2000)
-  .refine((url) => url.startsWith("https://"), "Video URL must use https");
+  .refine((url) => url.startsWith('https://'), 'Video URL must use https');
 
 export const sectionBodySchema = z.object({ title });
 
-export const createLessonBodySchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("TEXT"), title, content }),
+export const createLessonBodySchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('TEXT'), title, content }),
   z.object({
-    type: z.literal("VIDEO"),
+    type: z.literal('VIDEO'),
     title,
     videoUrl,
     durationSeconds: duration.optional(),
@@ -43,7 +43,7 @@ export const updateLessonBodySchema = z
     sectionId: z.string().uuid(),
   })
   .partial()
-  .refine((body) => Object.keys(body).length > 0, "Provide at least one field");
+  .refine((body) => Object.keys(body).length > 0, 'Provide at least one field');
 
 export const reorderBodySchema = z.object({
   ids: z.array(z.string().uuid()).min(1).max(500),
@@ -67,9 +67,7 @@ export const lessonSummarySchema = z.object({
 
 export const outlineSchema = z.object({
   courseId: z.string().uuid(),
-  sections: z.array(
-    sectionSchema.extend({ lessons: z.array(lessonSummarySchema) }),
-  ),
+  sections: z.array(sectionSchema.extend({ lessons: z.array(lessonSummarySchema) })),
 });
 
 export const lessonSchema = lessonSummarySchema.extend({

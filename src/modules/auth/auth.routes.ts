@@ -1,6 +1,6 @@
-import { FastifyRequest } from "fastify";
-import { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { createAuthService } from "./auth.service.js";
+import { FastifyRequest } from 'fastify';
+import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { createAuthService } from './auth.service.js';
 import {
   authResponseSchema,
   forgotPasswordBodySchema,
@@ -10,32 +10,31 @@ import {
   resetPasswordBodySchema,
   tokensResponseSchema,
   verifyEmailBodySchema,
-} from "./auth.schema.js";
-import { publicUserSchema } from "../users/users.schema.js";
-import { randomUUID } from "node:crypto";
-import {z} from "zod";
+} from './auth.schema.js';
+import { publicUserSchema } from '../users/users.schema.js';
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 
 const clientMeta = (request: FastifyRequest) => ({
   ip: request.ip,
-  userAgent: request.headers["user-agent"],
+  userAgent: request.headers['user-agent'],
 });
 
 export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   const service = createAuthService(
     app.prisma,
     app.redis,
-    (userId, sessionId) =>
-      app.jwt.sign({ sub: userId, sid: sessionId }, { jti: randomUUID() }),
+    (userId, sessionId) => app.jwt.sign({ sub: userId, sid: sessionId }, { jti: randomUUID() }),
     app.jobs,
-    app.log
+    app.log,
   );
 
   app.post(
-    "/register",
+    '/register',
     {
-      config: { rateLimit: { max: 5, timeWindow: "1 minute" } },
+      config: { rateLimit: { max: 5, timeWindow: '1 minute' } },
       schema: {
-        tags: ["auth"],
+        tags: ['auth'],
         body: registerBodySchema,
         response: { 201: authResponseSchema },
       },
@@ -47,11 +46,11 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   app.post(
-    "/login",
+    '/login',
     {
-      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
       schema: {
-        tags: ["auth"],
+        tags: ['auth'],
         body: loginBodySchema,
         response: { 200: authResponseSchema },
       },
@@ -60,24 +59,23 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   app.post(
-    "/refresh",
+    '/refresh',
     {
-      config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+      config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
       schema: {
-        tags: ["auth"],
+        tags: ['auth'],
         body: refreshBodySchema,
         response: { 200: tokensResponseSchema },
       },
     },
-    async (request) =>
-      service.refresh(request.body.refreshToken, clientMeta(request)),
+    async (request) => service.refresh(request.body.refreshToken, clientMeta(request)),
   );
 
   app.post(
-    "/logout",
+    '/logout',
     {
       schema: {
-        tags: ["auth"],
+        tags: ['auth'],
         body: refreshBodySchema,
       },
     },
@@ -88,10 +86,10 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   app.post(
-    "/verify-email",
+    '/verify-email',
     {
-      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
-      schema: { tags: ["auth"], body: verifyEmailBodySchema },
+      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+      schema: { tags: ['auth'], body: verifyEmailBodySchema },
     },
     async (request, reply) => {
       await service.verifyEmail(request.body.token);
@@ -100,11 +98,11 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   app.post(
-    "/resend-verification",
+    '/resend-verification',
     {
       onRequest: [app.authenticate],
-      config: { rateLimit: { max: 3, timeWindow: "1 minute" } },
-      schema: { tags: ["auth"], security: [{ bearerAuth: [] }] },
+      config: { rateLimit: { max: 3, timeWindow: '1 minute' } },
+      schema: { tags: ['auth'], security: [{ bearerAuth: [] }] },
     },
     async (request, reply) => {
       await service.resendVerification(request.user.sub);
@@ -113,31 +111,28 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   app.post(
-    "/forgot-password",
+    '/forgot-password',
     {
-      config: { rateLimit: { max: 5, timeWindow: "1 minute" } },
+      config: { rateLimit: { max: 5, timeWindow: '1 minute' } },
       schema: {
-        tags: ["auth"],
+        tags: ['auth'],
         body: forgotPasswordBodySchema,
         response: { 202: z.object({ message: z.string() }) },
       },
     },
     async (request, reply) => {
       await service.forgotPassword(request.body.email);
-      return reply
-        .status(202)
-        .send({
-          message:
-            "If an account exists for that email, a reset link is on its way.",
-        });
+      return reply.status(202).send({
+        message: 'If an account exists for that email, a reset link is on its way.',
+      });
     },
   );
 
   app.post(
-    "/reset-password",
+    '/reset-password',
     {
-      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
-      schema: { tags: ["auth"], body: resetPasswordBodySchema },
+      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+      schema: { tags: ['auth'], body: resetPasswordBodySchema },
     },
     async (request, reply) => {
       await service.resetPassword(request.body.token, request.body.password);
@@ -146,11 +141,11 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   app.get(
-    "/me",
+    '/me',
     {
       onRequest: [app.authenticate],
       schema: {
-        tags: ["auth"],
+        tags: ['auth'],
         security: [{ bearerAuth: [] }],
         response: { 200: publicUserSchema },
       },

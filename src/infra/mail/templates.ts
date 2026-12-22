@@ -1,14 +1,13 @@
-import type { Mail } from "./mailer.js";
+import type { Mail } from './mailer.js';
 
 const ESCAPES: Record<string, string> = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#39;",
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
 };
-const escapeHtml = (value: string) =>
-  value.replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c);
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c);
 
 type Content = {
   to: string;
@@ -37,20 +36,17 @@ type Input = { to: string; name: string; link: string };
 export const verifyEmailMail = (i: Input) =>
   build({
     ...i,
-    subject: "Confirm your email address",
-    intro:
-      "Welcome! Please confirm your email address to finish setting up your account.",
-    action: "Confirm email",
-    outro:
-      "This link expires in 24 hours. If you did not create an account, ignore this email.",
+    subject: 'Confirm your email address',
+    intro: 'Welcome! Please confirm your email address to finish setting up your account.',
+    action: 'Confirm email',
+    outro: 'This link expires in 24 hours. If you did not create an account, ignore this email.',
   });
 
 export const passwordResetMail = (i: Input) =>
   build({
     ...i,
-    subject: "Reset your password",
-    intro: "We received a request to reset your password.",
-    action: "Reset password",
-    outro:
-      "This link expires in 1 hour. If you did not ask for this, you can safely ignore it.",
+    subject: 'Reset your password',
+    intro: 'We received a request to reset your password.',
+    action: 'Reset password',
+    outro: 'This link expires in 1 hour. If you did not ask for this, you can safely ignore it.',
   });

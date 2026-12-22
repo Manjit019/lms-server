@@ -1,12 +1,8 @@
-import { z } from "zod";
-import { courseParamsSchema } from "../courses/courses.schema.js";
-import { pageSchema, paginationQuerySchema } from "../../shared/pagination.js";
+import { z } from 'zod';
+import { courseParamsSchema } from '../courses/courses.schema.js';
+import { pageSchema, paginationQuerySchema } from '../../shared/pagination.js';
 
-export const enrollmentStatusSchema = z.enum([
-  "ACTIVE",
-  "COMPLETED",
-  "DROPPED",
-]);
+export const enrollmentStatusSchema = z.enum(['ACTIVE', 'COMPLETED', 'DROPPED']);
 
 export const enrollmentUserParamsSchema = courseParamsSchema.extend({
   userId: z.string().uuid(),

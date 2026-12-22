@@ -1,6 +1,5 @@
-import { LessonType } from "../../generated/prisma/enums.js";
-import { Db } from "../../shared/db/tenant.js";
-
+import { LessonType } from '../../generated/prisma/enums.js';
+import { Db } from '../../shared/db/tenant.js';
 
 export const curriculumRepository = {
   async lockCourse(db: Db, courseId: string) {
@@ -12,10 +11,10 @@ export const curriculumRepository = {
   outline: (db: Db, courseId: string) =>
     db.section.findMany({
       where: { courseId },
-      orderBy: [{ position: "asc" }, { id: "asc" }],
+      orderBy: [{ position: 'asc' }, { id: 'asc' }],
       include: {
         lessons: {
-          orderBy: [{ position: "asc" }, { id: "asc" }],
+          orderBy: [{ position: 'asc' }, { id: 'asc' }],
           select: {
             id: true,
             sectionId: true,
@@ -35,7 +34,7 @@ export const curriculumRepository = {
     db.section.findMany({
       where: { courseId },
       select: { id: true, position: true },
-      orderBy: [{ position: "asc" }, { id: "asc" }],
+      orderBy: [{ position: 'asc' }, { id: 'asc' }],
     }),
 
   async nextSectionPosition(db: Db, courseId: string) {
@@ -51,11 +50,8 @@ export const curriculumRepository = {
     data: { orgId: string; courseId: string; title: string; position: number },
   ) => db.section.create({ data }),
 
-  updateSection: (
-    db: Db,
-    id: string,
-    data: { title?: string; position?: number },
-  ) => db.section.update({ where: { id }, data }),
+  updateSection: (db: Db, id: string, data: { title?: string; position?: number }) =>
+    db.section.update({ where: { id }, data }),
 
   deleteSection: (db: Db, id: string) => db.section.delete({ where: { id } }),
 
@@ -66,7 +62,7 @@ export const curriculumRepository = {
     db.lesson.findMany({
       where: { sectionId },
       select: { id: true, position: true },
-      orderBy: [{ position: "asc" }, { id: "asc" }],
+      orderBy: [{ position: 'asc' }, { id: 'asc' }],
     }),
 
   async nextLessonPosition(db: Db, sectionId: string) {

@@ -1,6 +1,6 @@
-import type { Enrollment } from "../../generated/prisma/client.js";
-import type { Db } from "../../shared/db/tenant.js";
-import { enrollmentsRepository as repo } from "./enrollments.repository.js";
+import type { Enrollment } from '../../generated/prisma/client.js';
+import type { Db } from '../../shared/db/tenant.js';
+import { enrollmentsRepository as repo } from './enrollments.repository.js';
 
 export const progressOf = (done: number, total: number) => ({
   completedLessons: done,
@@ -18,14 +18,14 @@ export async function syncEnrollmentStatus(db: Db, enrollment: Enrollment) {
   const complete = total > 0 && completedLessonIds.length === total;
 
   let current = enrollment;
-  if (complete && enrollment.status !== "COMPLETED") {
+  if (complete && enrollment.status !== 'COMPLETED') {
     current = await repo.update(db, enrollment.id, {
-      status: "COMPLETED",
+      status: 'COMPLETED',
       completedAt: new Date(),
     });
-  } else if (!complete && enrollment.status === "COMPLETED") {
+  } else if (!complete && enrollment.status === 'COMPLETED') {
     current = await repo.update(db, enrollment.id, {
-      status: "ACTIVE",
+      status: 'ACTIVE',
       completedAt: null,
     });
   }
@@ -36,11 +36,7 @@ export async function syncEnrollmentStatus(db: Db, enrollment: Enrollment) {
   };
 }
 
-export async function completeLesson(
-  db: Db,
-  enrollment: Enrollment,
-  lessonId: string,
-) {
+export async function completeLesson(db: Db, enrollment: Enrollment, lessonId: string) {
   await repo.markComplete(db, {
     orgId: enrollment.orgId,
     courseId: enrollment.courseId,

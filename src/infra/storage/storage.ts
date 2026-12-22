@@ -1,15 +1,16 @@
-import { DeleteObjectCommand, GetObjectCommand, HeadBucketCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
-import { Upload } from "@aws-sdk/lib-storage";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import type { Readable } from "node:stream";
-
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadBucketCommand,
+  ListObjectsV2Command,
+  S3Client,
+} from '@aws-sdk/client-s3';
+import { Upload } from '@aws-sdk/lib-storage';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import type { Readable } from 'node:stream';
 
 export type StorageService = {
-  put(
-    key: string,
-    body: Readable,
-    opts: { contentType: string },
-  ): Promise<void>;
+  put(key: string, body: Readable, opts: { contentType: string }): Promise<void>;
   getDownloadUrl(
     key: string,
     opts: { fileName: string; contentType: string; expiresInSeconds: number },
@@ -25,7 +26,6 @@ export type StorageService = {
   ping(): Promise<void>;
 };
 
-
 type S3Config = {
   endpoint: string;
   publicEndpoint?: string;
@@ -35,7 +35,6 @@ type S3Config = {
   secretAccessKey: string;
   forcePathStyle: boolean;
 };
-
 
 const contentDisposition = (name: string) => {
   const ascii = name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
@@ -50,8 +49,8 @@ export function createS3Storage(cfg: S3Config): StorageService {
       accessKeyId: cfg.accessKeyId,
       secretAccessKey: cfg.secretAccessKey,
     },
-    requestChecksumCalculation: "WHEN_REQUIRED" as const,
-    responseChecksumValidation: "WHEN_REQUIRED" as const,
+    requestChecksumCalculation: 'WHEN_REQUIRED' as const,
+    responseChecksumValidation: 'WHEN_REQUIRED' as const,
   };
 
   const client = new S3Client({
@@ -91,9 +90,7 @@ export function createS3Storage(cfg: S3Config): StorageService {
     },
 
     async delete(key) {
-      await client.send(
-        new DeleteObjectCommand({ Bucket: cfg.bucket, Key: key }),
-      );
+      await client.send(new DeleteObjectCommand({ Bucket: cfg.bucket, Key: key }));
     },
 
     async list(prefix, opts) {
@@ -107,9 +104,7 @@ export function createS3Storage(cfg: S3Config): StorageService {
       );
       return {
         objects: (res.Contents ?? []).flatMap((o) =>
-          o.Key && o.LastModified
-            ? [{ key: o.Key, lastModified: o.LastModified }]
-            : [],
+          o.Key && o.LastModified ? [{ key: o.Key, lastModified: o.LastModified }] : [],
         ),
         nextToken: res.IsTruncated ? res.NextContinuationToken : undefined,
       };

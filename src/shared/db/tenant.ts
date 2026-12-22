@@ -1,8 +1,6 @@
-import type { Prisma, PrismaClient } from "../../generated/prisma/client.js";
-
+import type { Prisma, PrismaClient } from '../../generated/prisma/client.js';
 
 export type Db = Prisma.TransactionClient;
-
 
 export function withTenant<T>(
   prisma: PrismaClient,

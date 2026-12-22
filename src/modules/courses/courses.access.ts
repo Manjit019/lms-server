@@ -1,8 +1,8 @@
-import type { OrgRole } from "../../generated/prisma/enums.js";
-import { hasPermission } from "../../shared/auth/permissions.js";
-import type { Db } from "../../shared/db/tenant.js";
-import { AppError, NotFoundError } from "../../shared/errors/app-error.js";
-import { coursesRepository } from "./courses.repository.js";
+import type { OrgRole } from '../../generated/prisma/enums.js';
+import { hasPermission } from '../../shared/auth/permissions.js';
+import type { Db } from '../../shared/db/tenant.js';
+import { AppError, NotFoundError } from '../../shared/errors/app-error.js';
+import { coursesRepository } from './courses.repository.js';
 
 export async function requireVisibleCourse(db: Db, ctx: { role: OrgRole }, courseId: string) {
   const course = await coursesRepository.findById(db, courseId);
