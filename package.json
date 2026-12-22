@@ -22,16 +22,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "prepare": "husky",
-    "lint-staged": {
-      "*.ts": [
-        "eslint --fix",
-        "prettier --write"
-      ],
-      "*.{json,md,yml,yaml}": [
-        "prettier --write"
-      ]
-    }
+    "prepare": "husky"
   },
   "keywords": [],
   "author": "",
@@ -92,5 +83,14 @@
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"
+  },
+  "lint-staged": {
+    "*.ts": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,md,yml,yaml}": [
+      "prettier --write"
+    ]
   }
 }
