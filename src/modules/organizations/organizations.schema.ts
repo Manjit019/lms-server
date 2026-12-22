@@ -1,8 +1,8 @@
-import { z } from "zod";
+import { z } from 'zod';
 
-const RESERVED_SLUGS = ["www", "api", "app", "admin", "auth", "docs", "static"];
+const RESERVED_SLUGS = ['www', 'api', 'app', 'admin', 'auth', 'docs', 'static'];
 
-export const roleSchema = z.enum(["OWNER", "ADMIN", "INSTRUCTOR", "LEARNER"]);
+export const roleSchema = z.enum(['OWNER', 'ADMIN', 'INSTRUCTOR', 'LEARNER']);
 export const orgIdParamsSchema = z.object({ orgId: z.string().uuid() });
 export const memberParamsSchema = orgIdParamsSchema.extend({
   userId: z.string().uuid(),
@@ -16,11 +16,8 @@ export const createOrgBodySchema = z.object({
     .toLowerCase()
     .min(3)
     .max(50)
-    .regex(
-      /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
-      "Use lowercase letters, numbers and hyphens",
-    )
-    .refine((s) => !RESERVED_SLUGS.includes(s), "This slug is reserved"),
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers and hyphens')
+    .refine((s) => !RESERVED_SLUGS.includes(s), 'This slug is reserved'),
 });
 
 export const orgSchema = z.object({
@@ -42,7 +39,7 @@ export const memberSchema = z.object({
 
 export const addMemberBodySchema = z.object({
   email: z.string().trim().toLowerCase().email(),
-  role: roleSchema.default("LEARNER"),
+  role: roleSchema.default('LEARNER'),
 });
 
 export const updateMemberBodySchema = z.object({ role: roleSchema });

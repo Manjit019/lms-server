@@ -1,5 +1,5 @@
-import { z } from "zod";
-import { lessonParamsSchema } from "../curriculum/curriculum.schema.js";
+import { z } from 'zod';
+import { lessonParamsSchema } from '../curriculum/curriculum.schema.js';
 
 export const questionParamsSchema = lessonParamsSchema.extend({
   questionId: z.string().uuid(),
@@ -26,7 +26,7 @@ export const updateQuizBodySchema = z
     timeLimitMinutes: timeLimitMinutes.nullable(),
   })
   .partial()
-  .refine((body) => Object.keys(body).length > 0, "Provide at least one field");
+  .refine((body) => Object.keys(body).length > 0, 'Provide at least one field');
 
 const baseQuestion = {
   prompt: z.string().trim().min(1).max(2000),
@@ -40,11 +40,11 @@ const option = z.object({
 const options = z.array(option).min(2).max(10);
 
 // How many correct options each type needs is checked in the service
-export const questionBodySchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("SINGLE_CHOICE"), ...baseQuestion, options }),
-  z.object({ type: z.literal("MULTIPLE_CHOICE"), ...baseQuestion, options }),
+export const questionBodySchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('SINGLE_CHOICE'), ...baseQuestion, options }),
+  z.object({ type: z.literal('MULTIPLE_CHOICE'), ...baseQuestion, options }),
   z.object({
-    type: z.literal("SHORT_ANSWER"),
+    type: z.literal('SHORT_ANSWER'),
     ...baseQuestion,
     acceptedAnswers: z.array(z.string().trim().min(1).max(200)).min(1).max(20),
   }),
@@ -63,11 +63,7 @@ export const submitBodySchema = z.object({
     .max(200),
 });
 
-const questionType = z.enum([
-  "SINGLE_CHOICE",
-  "MULTIPLE_CHOICE",
-  "SHORT_ANSWER",
-]);
+const questionType = z.enum(['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'SHORT_ANSWER']);
 
 // What staff see: includes the answers
 export const staffQuizSchema = z.object({
@@ -118,7 +114,7 @@ export const attemptStartSchema = z.object({
 export const attemptSummarySchema = z.object({
   attemptId: z.string().uuid(),
   attemptNumber: z.number(),
-  status: z.enum(["IN_PROGRESS", "SUBMITTED"]),
+  status: z.enum(['IN_PROGRESS', 'SUBMITTED']),
   startedAt: z.string(),
   submittedAt: z.string().nullable(),
   scorePoints: z.number().nullable(),

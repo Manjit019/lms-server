@@ -1,5 +1,5 @@
-import { z } from "zod";
-import { courseParamsSchema } from "../courses/courses.schema.js";
+import { z } from 'zod';
+import { courseParamsSchema } from '../courses/courses.schema.js';
 
 export const attachmentParamsSchema = courseParamsSchema.extend({
   attachmentId: z.string().uuid(),

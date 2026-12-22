@@ -1,23 +1,22 @@
 import 'dotenv/config';
-import {z} from "zod";
+import { z } from 'zod';
 
-const flag = (fallback : 'true' | 'false') => z.enum(['true','false']).default(fallback).transform((v) => v === 'true');
-
+const flag = (fallback: 'true' | 'false') =>
+  z
+    .enum(['true', 'false'])
+    .default(fallback)
+    .transform((v) => v === 'true');
 
 const schema = z.object({
-  NODE_ENV: z
-    .enum(["development", "test", "production"])
-    .default("development"),
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().default(3000),
-  HOST: z.string().default("0.0.0.0"),
-  LOG_LEVEL: z
-    .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
-    .default("info"),
+  HOST: z.string().default('0.0.0.0'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 
   CORS_ORIGINS: z
     .string()
-    .default("http://localhost:3001")
-    .transform((s) => s.split(",").map((o) => o.trim())),
+    .default('http://localhost:3001')
+    .transform((s) => s.split(',').map((o) => o.trim())),
 
   DATABASE_URL: z.string().url(),
   DATABASE_APP_URL: z.string().url(),
@@ -27,32 +26,32 @@ const schema = z.object({
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
   RATE_LIMIT_ENABLED: z
-    .enum(["true", "false"])
-    .default("true")
-    .transform((v) => v === "true"),
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
 
   S3_ENDPOINT: z.string().url(),
   S3_PUBLIC_ENDPOINT: z.string().url().optional(),
-  S3_REGION: z.string().default("us-east-1"),
+  S3_REGION: z.string().default('us-east-1'),
   S3_BUCKET: z.string().min(3),
   S3_ACCESS_KEY: z.string().min(1),
   S3_SECRET_KEY: z.string().min(1),
   S3_FORCE_PATH_STYLE: z
-    .enum(["true", "false"])
-    .default("true")
-    .transform((v) => v === "true"),
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
   MAX_UPLOAD_MB: z.coerce.number().int().positive().default(50),
 
   APP_URL: z.string().url(),
   SMTP_HOST: z.string().min(1),
   SMTP_PORT: z.coerce.number().int().positive().default(1025),
-  SMTP_SECURE: flag("false"),
+  SMTP_SECURE: flag('false'),
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   MAIL_FROM: z.string().min(3),
 
-  JOBS_ENABLED : flag('true'),
-  ORPHAN_SWEEP_DRY_RUN : flag('false'),
+  JOBS_ENABLED: flag('true'),
+  ORPHAN_SWEEP_DRY_RUN: flag('false'),
 });
 
 export const env = schema.parse(process.env);

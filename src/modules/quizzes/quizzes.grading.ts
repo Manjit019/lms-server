@@ -1,4 +1,4 @@
-import type { QuestionType } from "../../generated/prisma/client.js";
+import type { QuestionType } from '../../generated/prisma/client.js';
 
 export type GradableQuestion = {
   id: string;
@@ -15,38 +15,23 @@ export type SubmittedAnswer = {
   text?: string;
 };
 
-const normalize = (text: string) =>
-  text.trim().toLowerCase().replace(/\s+/g, " ");
+const normalize = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ');
 
-export function gradeQuestion(
-  question: GradableQuestion,
-  answer?: SubmittedAnswer,
-): boolean {
+export function gradeQuestion(question: GradableQuestion, answer?: SubmittedAnswer): boolean {
   if (!answer) return false;
 
-  if (question.type === "SHORT_ANSWER") {
-    const given = normalize(answer.text ?? "");
-    return (
-      given !== "" &&
-      question.acceptedAnswers.some((a) => normalize(a) === given)
-    );
+  if (question.type === 'SHORT_ANSWER') {
+    const given = normalize(answer.text ?? '');
+    return given !== '' && question.acceptedAnswers.some((a) => normalize(a) === given);
   }
 
   const selected = new Set(answer.optionIds ?? []);
-  const correct = new Set(
-    question.options.filter((o) => o.isCorrect).map((o) => o.id),
-  );
-  if (question.type === "SINGLE_CHOICE" && selected.size !== 1) return false;
-  return (
-    selected.size === correct.size &&
-    [...selected].every((id) => correct.has(id))
-  );
+  const correct = new Set(question.options.filter((o) => o.isCorrect).map((o) => o.id));
+  if (question.type === 'SINGLE_CHOICE' && selected.size !== 1) return false;
+  return selected.size === correct.size && [...selected].every((id) => correct.has(id));
 }
 
-export function gradeQuiz(
-  questions: GradableQuestion[],
-  answers: SubmittedAnswer[],
-) {
+export function gradeQuiz(questions: GradableQuestion[], answers: SubmittedAnswer[]) {
   const byQuestion = new Map(answers.map((a) => [a.questionId, a]));
   let points = 0;
   let max = 0;

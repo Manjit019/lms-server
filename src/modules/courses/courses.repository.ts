@@ -1,6 +1,5 @@
-import { CourseStatus } from "../../generated/prisma/enums.js";
-import { Db } from "../../shared/db/tenant.js";
-
+import type { CourseStatus } from '../../generated/prisma/enums.js';
+import type { Db } from '../../shared/db/tenant.js';
 
 export const coursesRepository = {
   create: (
@@ -16,13 +15,10 @@ export const coursesRepository = {
 
   findById: (db: Db, id: string) => db.course.findUnique({ where: { id } }),
 
-  list: (
-    db: Db,
-    args: { status?: CourseStatus; limit: number; cursor?: string },
-  ) =>
+  list: (db: Db, args: { status?: CourseStatus; limit: number; cursor?: string }) =>
     db.course.findMany({
       where: { status: args.status },
-      orderBy: { id: "desc" },
+      orderBy: { id: 'desc' },
       take: args.limit + 1,
       ...(args.cursor && { cursor: { id: args.cursor }, skip: 1 }),
     }),

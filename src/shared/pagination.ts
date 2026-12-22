@@ -1,4 +1,4 @@
-import {z} from "zod";
+import { z } from 'zod';
 
 export const paginationQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
@@ -7,7 +7,6 @@ export const paginationQuerySchema = z.object({
 
 export const pageSchema = <T extends z.ZodType>(item: T) =>
   z.object({ items: z.array(item), nextCursor: z.string().nullable() });
-  
 
 export function toPage<T extends { id: string }>(rows: T[], limit: number) {
   const hasMore = rows.length > limit;

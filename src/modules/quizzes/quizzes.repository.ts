@@ -1,5 +1,5 @@
-import type { Prisma, QuestionType } from "../../generated/prisma/client.js";
-import type { Db } from "../../shared/db/tenant.js";
+import type { Prisma, QuestionType } from '../../generated/prisma/client.js';
+import type { Db } from '../../shared/db/tenant.js';
 
 export const quizzesRepository = {
   findByLesson: (db: Db, courseId: string, lessonId: string) =>
@@ -30,14 +30,14 @@ export const quizzesRepository = {
   listQuestions: (db: Db, quizId: string) =>
     db.question.findMany({
       where: { quizId },
-      orderBy: [{ position: "asc" }, { id: "asc" }],
-      include: { options: { orderBy: [{ position: "asc" }, { id: "asc" }] } },
+      orderBy: [{ position: 'asc' }, { id: 'asc' }],
+      include: { options: { orderBy: [{ position: 'asc' }, { id: 'asc' }] } },
     }),
 
   findQuestion: (db: Db, quizId: string, id: string) =>
     db.question.findFirst({
       where: { id, quizId },
-      include: { options: { orderBy: [{ position: "asc" }, { id: "asc" }] } },
+      include: { options: { orderBy: [{ position: 'asc' }, { id: 'asc' }] } },
     }),
 
   async nextQuestionPosition(db: Db, quizId: string) {
@@ -94,7 +94,7 @@ export const quizzesRepository = {
 
   findOpenAttempt: (db: Db, quizId: string, userId: string) =>
     db.quizAttempt.findFirst({
-      where: { quizId, userId, status: "IN_PROGRESS" },
+      where: { quizId, userId, status: 'IN_PROGRESS' },
     }),
 
   countAttempts: (db: Db, quizId: string, userId: string) =>
@@ -118,7 +118,7 @@ export const quizzesRepository = {
   listAttempts: (db: Db, quizId: string, userId: string) =>
     db.quizAttempt.findMany({
       where: { quizId, userId },
-      orderBy: { attemptNumber: "desc" },
+      orderBy: { attemptNumber: 'desc' },
     }),
 
   finalizeAttempt: (
@@ -137,7 +137,7 @@ export const quizzesRepository = {
     db.quizAttempt.update({
       where: { id },
       data: {
-        status: "SUBMITTED",
+        status: 'SUBMITTED',
         submittedAt: new Date(),
         scorePoints: data.scorePoints,
         maxPoints: data.maxPoints,

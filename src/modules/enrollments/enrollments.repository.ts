@@ -1,5 +1,5 @@
-import type { EnrollmentStatus } from "../../generated/prisma/client.js";
-import type { Db } from "../../shared/db/tenant.js";
+import type { EnrollmentStatus } from '../../generated/prisma/client.js';
+import type { Db } from '../../shared/db/tenant.js';
 
 export const enrollmentsRepository = {
   find: (db: Db, courseId: string, userId: string) =>
@@ -8,11 +8,8 @@ export const enrollmentsRepository = {
   create: (db: Db, data: { orgId: string; courseId: string; userId: string }) =>
     db.enrollment.create({ data }),
 
-  update: (
-    db: Db,
-    id: string,
-    data: { status: EnrollmentStatus; completedAt: Date | null },
-  ) => db.enrollment.update({ where: { id }, data }),
+  update: (db: Db, id: string, data: { status: EnrollmentStatus; completedAt: Date | null }) =>
+    db.enrollment.update({ where: { id }, data }),
 
   async lock(db: Db, courseId: string, userId: string) {
     const rows = await db.$queryRaw<{ id: string }[]>`
@@ -33,7 +30,7 @@ export const enrollmentsRepository = {
   ) =>
     db.enrollment.findMany({
       where: { courseId: args.courseId, status: args.status },
-      orderBy: { id: "desc" },
+      orderBy: { id: 'desc' },
       take: args.limit + 1,
       include: {
         membership: {
@@ -43,8 +40,7 @@ export const enrollmentsRepository = {
       ...(args.cursor && { cursor: { id: args.cursor }, skip: 1 }),
     }),
 
-  countLessons: (db: Db, courseId: string) =>
-    db.lesson.count({ where: { courseId } }),
+  countLessons: (db: Db, courseId: string) => db.lesson.count({ where: { courseId } }),
 
   async completedLessonIds(db: Db, courseId: string, userId: string) {
     const rows = await db.lessonProgress.findMany({
@@ -56,7 +52,7 @@ export const enrollmentsRepository = {
 
   async completedCounts(db: Db, courseId: string, userIds: string[]) {
     const groups = await db.lessonProgress.groupBy({
-      by: ["userId"],
+      by: ['userId'],
       where: { courseId, userId: { in: userIds } },
       _count: { _all: true },
     });

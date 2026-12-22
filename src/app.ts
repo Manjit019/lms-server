@@ -1,48 +1,45 @@
-import { randomUUID } from "node:crypto";
-import Fastify from "fastify";
-import {
-  serializerCompiler,
-  validatorCompiler,
-} from "fastify-type-provider-zod";
-import { env } from "./config/env.js";
-import { healthRoutes } from "./modules/health/health.routes.js";
-import errorHandler from "./plugins/error-handler.js";
-import security from "./plugins/security.js";
-import swagger from "./plugins/swagger.js";
-import db from "./plugins/db.js";
-import redis from "./plugins/redis.js";
-import rateLimit from "./plugins/rate-limit.js";
-import auth from "./plugins/auth.js";
-import { authRoutes } from "./modules/auth/auth.routes.js";
-import tenant from "./plugins/tenant.js";
-import { organizationRoutes } from "./modules/organizations/organizations.routes.js";
-import { courseRoutes } from "./modules/courses/courses.routes.js";
-import { curriculumRoutes } from "./modules/curriculum/curriculum.routes.js";
-import storage from "./plugins/storage.js";
-import multipart from "./plugins/multipart.js";
-import { attachmentRoutes } from "./modules/attachments/attachments.routes.js";
-import { enrollmentRoutes } from "./modules/enrollments/enrollments.routes.js";
-import { quizRoutes } from "./modules/quizzes/quizzes.routes.js";
-import jobs from "./plugins/jobs.js";
+import { randomUUID } from 'node:crypto';
+import Fastify from 'fastify';
+import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
+import { env } from './config/env.js';
+import { healthRoutes } from './modules/health/health.routes.js';
+import errorHandler from './plugins/error-handler.js';
+import security from './plugins/security.js';
+import swagger from './plugins/swagger.js';
+import db from './plugins/db.js';
+import redis from './plugins/redis.js';
+import rateLimit from './plugins/rate-limit.js';
+import auth from './plugins/auth.js';
+import { authRoutes } from './modules/auth/auth.routes.js';
+import tenant from './plugins/tenant.js';
+import { organizationRoutes } from './modules/organizations/organizations.routes.js';
+import { courseRoutes } from './modules/courses/courses.routes.js';
+import { curriculumRoutes } from './modules/curriculum/curriculum.routes.js';
+import storage from './plugins/storage.js';
+import multipart from './plugins/multipart.js';
+import { attachmentRoutes } from './modules/attachments/attachments.routes.js';
+import { enrollmentRoutes } from './modules/enrollments/enrollments.routes.js';
+import { quizRoutes } from './modules/quizzes/quizzes.routes.js';
+import jobs from './plugins/jobs.js';
 
 export async function buildApp() {
   const app = Fastify({
     logger: {
       level: env.LOG_LEVEL,
-      redact: ["req.headers.authorization", "req.headers.cookie"],
-      ...(env.NODE_ENV === "development" && {
-        transport: { target: "pino-pretty" },
+      redact: ['req.headers.authorization', 'req.headers.cookie'],
+      ...(env.NODE_ENV === 'development' && {
+        transport: { target: 'pino-pretty' },
       }),
     },
-    requestIdHeader: "x-request-id",
+    requestIdHeader: 'x-request-id',
     genReqId: () => randomUUID(),
   });
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
-  app.addHook("onSend", async (request, reply) => {
-    reply.header("x-request-id", request.id);
+  app.addHook('onSend', async (request, reply) => {
+    reply.header('x-request-id', request.id);
   });
 
   await app.register(errorHandler);
@@ -57,22 +54,22 @@ export async function buildApp() {
   await app.register(multipart);
   await app.register(jobs);
 
-  await app.register(healthRoutes, { prefix: "/health" });
-  await app.register(authRoutes, { prefix: "/api/v1/auth" });
-  await app.register(organizationRoutes, { prefix: "/api/v1/orgs" });
-  await app.register(courseRoutes, { prefix: "/api/v1/orgs/:orgId/courses" });
+  await app.register(healthRoutes, { prefix: '/health' });
+  await app.register(authRoutes, { prefix: '/api/v1/auth' });
+  await app.register(organizationRoutes, { prefix: '/api/v1/orgs' });
+  await app.register(courseRoutes, { prefix: '/api/v1/orgs/:orgId/courses' });
   await app.register(curriculumRoutes, {
-    prefix: "/api/v1/orgs/:orgId/courses/:courseId",
+    prefix: '/api/v1/orgs/:orgId/courses/:courseId',
   });
   await app.register(attachmentRoutes, {
-    prefix: "/api/v1/orgs/:orgId/courses/:courseId",
+    prefix: '/api/v1/orgs/:orgId/courses/:courseId',
   });
   await app.register(enrollmentRoutes, {
-    prefix: "/api/v1/orgs/:orgId/courses/:courseId",
+    prefix: '/api/v1/orgs/:orgId/courses/:courseId',
   });
 
   await app.register(quizRoutes, {
-    prefix: "/api/v1/orgs/:orgId/courses/:courseId",
+    prefix: '/api/v1/orgs/:orgId/courses/:courseId',
   });
 
   return app;

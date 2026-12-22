@@ -1,6 +1,6 @@
-import { env } from "../../config/env.js";
-import { withTenant } from "../../shared/db/tenant.js";
-import type { JobContext } from "../context.js";
+import { env } from '../../config/env.js';
+import { withTenant } from '../../shared/db/tenant.js';
+import type { JobContext } from '../context.js';
 
 const KEY_PATTERN =
   /^orgs\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/attachments\//;
@@ -28,7 +28,7 @@ export async function sweepOrphanFiles(
   let token: string | undefined;
 
   for (let page = 0; page < MAX_PAGES; page++) {
-    const result = await ctx.storage.list("orgs/", {
+    const result = await ctx.storage.list('orgs/', {
       maxKeys: PAGE_SIZE,
       continuationToken: token,
     });
@@ -50,10 +50,7 @@ export async function sweepOrphanFiles(
 
       orphans++;
       if (dryRun) {
-        ctx.log.info(
-          { key: object.key },
-          "Orphaned file (dry run, not deleted)",
-        );
+        ctx.log.info({ key: object.key }, 'Orphaned file (dry run, not deleted)');
       } else {
         await ctx.storage.delete(object.key);
       }
@@ -63,5 +60,5 @@ export async function sweepOrphanFiles(
     if (!token) break;
   }
 
-  ctx.log.info({ scanned, orphans, dryRun }, "Orphan file sweep finished");
+  ctx.log.info({ scanned, orphans, dryRun }, 'Orphan file sweep finished');
 }

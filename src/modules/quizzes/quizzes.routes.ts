@@ -1,10 +1,7 @@
-import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { z } from "zod";
-import { getTenant } from "../../plugins/tenant.js";
-import {
-  lessonParamsSchema,
-  sectionParamsSchema,
-} from "../curriculum/curriculum.schema.js";
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import { getTenant } from '../../plugins/tenant.js';
+import { lessonParamsSchema, sectionParamsSchema } from '../curriculum/curriculum.schema.js';
 import {
   attemptParamsSchema,
   attemptResultSchema,
@@ -17,22 +14,21 @@ import {
   staffQuizSchema,
   submitBodySchema,
   updateQuizBodySchema,
-} from "./quizzes.schema.js";
-import { createQuizzesService } from "./quizzes.service.js";
+} from './quizzes.schema.js';
+import { createQuizzesService } from './quizzes.service.js';
 
 export const quizRoutes: FastifyPluginAsyncZod = async (app) => {
-  app.addHook("onRequest", app.authenticate);
+  app.addHook('onRequest', app.authenticate);
 
   const service = createQuizzesService(app.prisma);
   const security = [{ bearerAuth: [] }];
-  const tags = ["quizzes"];
-  const canRead = app.requirePermission("courses:read");
-  const canWrite = app.requirePermission("courses:write");
+  const tags = ['quizzes'];
+  const canRead = app.requirePermission('courses:read');
+  const canWrite = app.requirePermission('courses:write');
 
-
-//staff
+  //staff
   app.post(
-    "/sections/:sectionId/quizzes",
+    '/sections/:sectionId/quizzes',
     {
       preHandler: [canWrite],
       schema: {
@@ -55,7 +51,7 @@ export const quizRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   app.get(
-    "/lessons/:lessonId/quiz",
+    '/lessons/:lessonId/quiz',
     {
       preHandler: [canWrite],
       schema: {
@@ -66,15 +62,11 @@ export const quizRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (request) =>
-      service.getForStaff(
-        getTenant(request),
-        request.params.courseId,
-        request.params.lessonId,
-      ),
+      service.getForStaff(getTenant(request), request.params.courseId, request.params.lessonId),
   );
 
   app.patch(
-    "/lessons/:lessonId/quiz",
+    '/lessons/:lessonId/quiz',
     {
       preHandler: [canWrite],
       schema: {
@@ -95,7 +87,7 @@ export const quizRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   app.post(
-    "/lessons/:lessonId/quiz/questions",
+    '/lessons/:lessonId/quiz/questions',
     {
       preHandler: [canWrite],
       schema: {
@@ -118,7 +110,7 @@ export const quizRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   app.put(
-    "/lessons/:lessonId/quiz/questions/:questionId",
+    '/lessons/:lessonId/quiz/questions/:questionId',
     {
       preHandler: [canWrite],
       schema: {
@@ -140,7 +132,7 @@ export const quizRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   app.delete(
-    "/lessons/:lessonId/quiz/questions/:questionId",
+    '/lessons/:lessonId/quiz/questions/:questionId',
     {
       preHandler: [canWrite],
       schema: { tags, security, params: questionParamsSchema },
@@ -156,10 +148,10 @@ export const quizRoutes: FastifyPluginAsyncZod = async (app) => {
     },
   );
 
-  // Learners 
+  // Learners
 
   app.post(
-    "/lessons/:lessonId/quiz/attempts",
+    '/lessons/:lessonId/quiz/attempts',
     {
       preHandler: [canRead],
       schema: {
@@ -180,7 +172,7 @@ export const quizRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   app.get(
-    "/lessons/:lessonId/quiz/attempts",
+    '/lessons/:lessonId/quiz/attempts',
     {
       preHandler: [canRead],
       schema: {
@@ -191,15 +183,11 @@ export const quizRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (request) =>
-      service.myAttempts(
-        getTenant(request),
-        request.params.courseId,
-        request.params.lessonId,
-      ),
+      service.myAttempts(getTenant(request), request.params.courseId, request.params.lessonId),
   );
 
   app.post(
-    "/lessons/:lessonId/quiz/attempts/:attemptId/submit",
+    '/lessons/:lessonId/quiz/attempts/:attemptId/submit',
     {
       preHandler: [canRead],
       schema: {
