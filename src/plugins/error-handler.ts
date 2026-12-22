@@ -1,7 +1,7 @@
 import fp from 'fastify-plugin';
 import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
 import { AppError } from '../shared/errors/app-error.js';
-import { FastifyError } from 'fastify';
+import type { FastifyError } from 'fastify';
 import { env } from '../config/env.js';
 
 export default fp(async (app) => {

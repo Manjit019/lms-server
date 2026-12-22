@@ -1,5 +1,5 @@
-import { FastifyRequest } from 'fastify';
-import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import type { FastifyRequest } from 'fastify';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { createAuthService } from './auth.service.js';
 import {
   authResponseSchema,

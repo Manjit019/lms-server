@@ -5,12 +5,8 @@ import { createS3Storage } from './infra/storage/storage.js';
 import { env } from './config/env.js';
 import { createSmtpMailer } from './infra/mail/mailer.js';
 import { Queue, Worker } from 'bullmq';
-import {
-  PasswordResetJob,
-  QUEUE_NAMES,
-  redisConnection,
-  VerifyEmailJob,
-} from './infra/queue/queues.js';
+import type { PasswordResetJob, VerifyEmailJob } from './infra/queue/queues.js';
+import { QUEUE_NAMES, redisConnection } from './infra/queue/queues.js';
 import { sendVerifyEmail } from './jobs/handlers/send-verify-email.js';
 import { sendPasswordReset } from './jobs/handlers/send-password-reset.js';
 import { cleanupTokens } from './jobs/handlers/cleanup-tokens.js';

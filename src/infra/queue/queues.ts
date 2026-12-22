@@ -1,4 +1,5 @@
-import { type ConnectionOptions, JobsOptions, Queue } from 'bullmq';
+import type { JobsOptions } from 'bullmq';
+import { type ConnectionOptions, Queue } from 'bullmq';
 import { env } from '../../config/env.js';
 
 export const QUEUE_NAMES = {

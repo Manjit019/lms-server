@@ -1,5 +1,5 @@
 import { type FastifyRequest } from 'fastify';
-import { OrgRole } from '../generated/prisma/enums.js';
+import type { OrgRole } from '../generated/prisma/enums.js';
 import { hasPermission, type Permission } from '../shared/auth/permissions.js';
 import fp from 'fastify-plugin';
 import { ForbiddenError, NotFoundError } from '../shared/errors/app-error.js';

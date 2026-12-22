@@ -1,4 +1,4 @@
-import { Organization, PrismaClient } from '../../generated/prisma/client.js';
+import type { Organization, PrismaClient } from '../../generated/prisma/client.js';
 import { ConflictError, NotFoundError } from '../../shared/errors/app-error.js';
 
 const toOrg = (o: Organization) => ({

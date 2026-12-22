@@ -1,7 +1,7 @@
 import fastifyJwt from '@fastify/jwt';
 import fp from 'fastify-plugin';
 import { env } from '../config/env.js';
-import { FastifyRequest } from 'fastify';
+import type { FastifyRequest } from 'fastify';
 import { UnauthorizedError } from '../shared/errors/app-error.js';
 
 declare module '@fastify/jwt' {

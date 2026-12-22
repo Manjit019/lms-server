@@ -1,5 +1,5 @@
-import { CourseStatus } from '../../generated/prisma/enums.js';
-import { Db } from '../../shared/db/tenant.js';
+import type { CourseStatus } from '../../generated/prisma/enums.js';
+import type { Db } from '../../shared/db/tenant.js';
 
 export const coursesRepository = {
   create: (

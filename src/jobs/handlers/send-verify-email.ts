@@ -1,7 +1,7 @@
 import { env } from '../../config/env.js';
 import { verifyEmailMail } from '../../infra/mail/templates.js';
-import { VerifyEmailJob } from '../../infra/queue/queues.js';
-import { JobContext } from '../context.js';
+import type { VerifyEmailJob } from '../../infra/queue/queues.js';
+import type { JobContext } from '../context.js';
 import { issueEmailToken } from '../email-tokens.js';
 
 export async function sendVerifyEmail(ctx: JobContext, data: VerifyEmailJob) {

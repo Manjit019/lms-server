@@ -1,4 +1,4 @@
-import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { createOrganizationsService } from './organizations.service.js';
 import { createMembersService } from './members.service.js';
 import {

@@ -1,8 +1,9 @@
-import { Course, PrismaClient } from '../../generated/prisma/client.js';
-import { CourseStatus, OrgRole } from '../../generated/prisma/enums.js';
+import type { Course, PrismaClient } from '../../generated/prisma/client.js';
+import type { CourseStatus, OrgRole } from '../../generated/prisma/enums.js';
 import { hasPermission } from '../../shared/auth/permissions.js';
 import { isUniqueViolation } from '../../shared/db/errors.js';
-import { Db, withTenant } from '../../shared/db/tenant.js';
+import type { Db } from '../../shared/db/tenant.js';
+import { withTenant } from '../../shared/db/tenant.js';
 import { ConflictError, NotFoundError } from '../../shared/errors/app-error.js';
 import { toPage } from '../../shared/pagination.js';
 import { coursesRepository as courses } from './courses.repository.js';

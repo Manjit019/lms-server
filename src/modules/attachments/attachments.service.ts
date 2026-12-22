@@ -2,7 +2,7 @@ import { pipeline, Transform, type Readable } from 'node:stream';
 import type { OrgRole } from '../../generated/prisma/enums.js';
 import { env } from '../../config/env.js';
 import { AppError, BadRequestError, NotFoundError } from '../../shared/errors/app-error.js';
-import { Attachment, PrismaClient } from '../../generated/prisma/client.js';
+import type { Attachment, PrismaClient } from '../../generated/prisma/client.js';
 import type { StorageService } from '../../infra/storage/storage.js';
 import type { FastifyBaseLogger } from 'fastify';
 import { type Db, withTenant } from '../../shared/db/tenant.js';
@@ -25,6 +25,7 @@ const DOWNLOAD_URL_TTL_SECONDS = 300;
 
 const safeFileName = (name: string) =>
   name
+    // eslint-disable-next-line no-control-regex -- Strip control characters from uploaded filenames.
     .replace(/[\\/\u0000-\u001f\u007f]/g, '_')
     .trim()
     .slice(0, 200) || 'file';

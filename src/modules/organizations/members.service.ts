@@ -1,5 +1,5 @@
-import { Prisma, PrismaClient } from '../../generated/prisma/client.js';
-import { OrgRole } from '../../generated/prisma/enums.js';
+import type { Prisma, PrismaClient } from '../../generated/prisma/client.js';
+import type { OrgRole } from '../../generated/prisma/enums.js';
 import { roleRank } from '../../shared/auth/permissions.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../shared/errors/app-error.js';
 

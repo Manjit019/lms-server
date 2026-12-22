@@ -1,5 +1,5 @@
-import { LessonType } from '../../generated/prisma/enums.js';
-import { Db } from '../../shared/db/tenant.js';
+import type { LessonType } from '../../generated/prisma/enums.js';
+import type { Db } from '../../shared/db/tenant.js';
 
 export const curriculumRepository = {
   async lockCourse(db: Db, courseId: string) {
