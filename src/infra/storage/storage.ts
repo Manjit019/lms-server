@@ -1,4 +1,4 @@
-import { DeleteObjectCommand, GetObjectCommand, HeadBucketCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, HeadBucketCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
 import { Upload } from "@aws-sdk/lib-storage";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import type { Readable } from "node:stream";
@@ -15,6 +15,13 @@ export type StorageService = {
     opts: { fileName: string; contentType: string; expiresInSeconds: number },
   ): Promise<string>;
   delete(key: string): Promise<void>;
+  list(
+    prefix: string,
+    opts: { maxKeys: number; continuationToken?: string },
+  ): Promise<{
+    objects: { key: string; lastModified: Date }[];
+    nextToken?: string;
+  }>;
   ping(): Promise<void>;
 };
 
@@ -57,33 +64,59 @@ export function createS3Storage(cfg: S3Config): StorageService {
     : client;
 
   return {
-    async put(key,body, opts){
+    async put(key, body, opts) {
       const upload = new Upload({
         client,
-        params: { Bucket: cfg.bucket, Key: key, Body: body, ContentType: opts.contentType },
+        params: {
+          Bucket: cfg.bucket,
+          Key: key,
+          Body: body,
+          ContentType: opts.contentType,
+        },
       });
       await upload.done();
     },
 
-    getDownloadUrl(key,opts){
-        return getSignedUrl(
-            signer,
-            new GetObjectCommand({
-                Bucket : cfg.bucket,
-                Key : key,
-                ResponseContentDisposition : contentDisposition(opts.fileName),
-                ResponseContentType : opts.contentType,
-            }),
-            {expiresIn : opts.expiresInSeconds},
-        );
+    getDownloadUrl(key, opts) {
+      return getSignedUrl(
+        signer,
+        new GetObjectCommand({
+          Bucket: cfg.bucket,
+          Key: key,
+          ResponseContentDisposition: contentDisposition(opts.fileName),
+          ResponseContentType: opts.contentType,
+        }),
+        { expiresIn: opts.expiresInSeconds },
+      );
     },
 
     async delete(key) {
-        await client.send(new DeleteObjectCommand({Bucket : cfg.bucket,Key : key}));
+      await client.send(
+        new DeleteObjectCommand({ Bucket: cfg.bucket, Key: key }),
+      );
     },
 
-    async ping(){
-        await client.send(new HeadBucketCommand({Bucket : cfg.bucket}));
-    }
-  }
+    async list(prefix, opts) {
+      const res = await client.send(
+        new ListObjectsV2Command({
+          Bucket: cfg.bucket,
+          Prefix: prefix,
+          MaxKeys: opts.maxKeys,
+          ContinuationToken: opts.continuationToken,
+        }),
+      );
+      return {
+        objects: (res.Contents ?? []).flatMap((o) =>
+          o.Key && o.LastModified
+            ? [{ key: o.Key, lastModified: o.LastModified }]
+            : [],
+        ),
+        nextToken: res.IsTruncated ? res.NextContinuationToken : undefined,
+      };
+    },
+
+    async ping() {
+      await client.send(new HeadBucketCommand({ Bucket: cfg.bucket }));
+    },
+  };
 }

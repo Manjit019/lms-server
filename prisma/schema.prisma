@@ -62,6 +62,14 @@ enum AttemptStatus {
   @@map("attempt_status")
 }
 
+enum EmailTokenType {
+  VERIFY_EMAIL
+  PASSWORD_RESET
+
+  @@map("email_token_type")
+}
+
+
 
 model User {
   id           String     @id @default(uuid(7)) @db.Uuid
@@ -77,7 +85,25 @@ model User {
   createdCourses Course[]
   uploadedAttachments Attachment[]
 
+  emailVerifiedAt DateTime?    @map("email_verified_at")
+  emailTokens     EmailToken[]
+
   @@map("users")
+}
+
+model EmailToken {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  userId    String         @map("user_id") @db.Uuid
+  type      EmailTokenType
+  tokenHash String         @unique @map("token_hash")
+  expiresAt DateTime       @map("expires_at")
+  usedAt    DateTime?      @map("used_at")
+  createdAt DateTime       @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@map("email_tokens")
 }
 
 model RefreshToken {

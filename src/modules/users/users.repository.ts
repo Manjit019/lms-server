@@ -7,6 +7,7 @@ export function toPublicUser(user: User): PublicUser {
     email: user.email,
     name: user.name,
     status: user.status,
+    emailVerified: user.emailVerifiedAt !== null,
     createdAt: user.createdAt.toISOString(),
   };
 }

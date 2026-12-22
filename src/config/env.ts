@@ -1,6 +1,9 @@
 import 'dotenv/config';
 import {z} from "zod";
 
+const flag = (fallback : 'true' | 'false') => z.enum(['true','false']).default(fallback).transform((v) => v === 'true');
+
+
 const schema = z.object({
   NODE_ENV: z
     .enum(["development", "test", "production"])
@@ -39,6 +42,17 @@ const schema = z.object({
     .default("true")
     .transform((v) => v === "true"),
   MAX_UPLOAD_MB: z.coerce.number().int().positive().default(50),
+
+  APP_URL: z.string().url(),
+  SMTP_HOST: z.string().min(1),
+  SMTP_PORT: z.coerce.number().int().positive().default(1025),
+  SMTP_SECURE: flag("false"),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  MAIL_FROM: z.string().min(3),
+
+  JOBS_ENABLED : flag('true'),
+  ORPHAN_SWEEP_DRY_RUN : flag('false'),
 });
 
 export const env = schema.parse(process.env);

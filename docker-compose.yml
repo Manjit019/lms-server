@@ -42,6 +42,13 @@ services:
      volumes :
       - ./docker/seaweedfs/s3config.json:/etc/seaweedfs/s3config.json:ro
       - seaweedfs_data:/data
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - '1025:1025'
+      - '8025:8025'
 volumes:
   postgres_data:
   redis_data:
