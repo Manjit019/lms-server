@@ -98,6 +98,18 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   app.post(
+    '/confirm-email-change',
+    {
+      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+      schema: { tags: ['auth'], body: verifyEmailBodySchema },
+    },
+    async (request, reply) => {
+      await service.confirmEmailChange(request.body.token);
+      return reply.status(204).send();
+    },
+  );
+
+  app.post(
     '/resend-verification',
     {
       onRequest: [app.authenticate],

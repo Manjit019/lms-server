@@ -9,9 +9,11 @@ import {
   ConflictError,
   UnauthorizedError,
 } from '../../shared/errors/app-error.js';
+import { isUniqueViolation } from '../../shared/db/errors.js';
 import type { Redis } from 'ioredis';
 import type { Jobs } from '../../infra/queue/queues.js';
 import type { FastifyBaseLogger } from 'fastify';
+import { createSessionRevocation } from './session-revocation.js';
 
 type ClientMeta = {
   ip?: string;
@@ -27,6 +29,7 @@ export function createAuthService(
   jobs: Jobs,
   log: FastifyBaseLogger,
 ) {
+  const { revokeFamily, revokeAllSessions } = createSessionRevocation(prisma, redis);
   const users = createUsersRepository(prisma);
   const refreshTtlMs = env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000;
 
@@ -50,37 +53,12 @@ export function createAuthService(
     };
   }
 
-  const revokeFamily = async (familyId: string) => {
-    await prisma.refreshToken.updateMany({
-      where: { familyId, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
-    await redis.set(`revoked:sid:${familyId}`, '1', 'EX', env.ACCESS_TOKEN_TTL_SECONDS);
-  };
-
   async function enqueue(fn: () => Promise<void>) {
     try {
       await fn();
     } catch (err) {
       log.warn({ err }, 'Failed to enqueue background job');
     }
-  }
-
-  async function revokeAllSessions(userId: string) {
-    const active = await prisma.refreshToken.findMany({
-      where: { userId, revokedAt: null },
-      select: { familyId: true },
-      distinct: ['familyId'],
-    });
-    await prisma.refreshToken.updateMany({
-      where: { userId, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
-    await Promise.all(
-      active.map((f) =>
-        redis.set(`revoked:sid:${f.familyId}`, '1', 'EX', env.ACCESS_TOKEN_TTL_SECONDS),
-      ),
-    );
   }
 
   const invalidLink = () => new BadRequestError('This link is invalid or has expired');
@@ -90,6 +68,7 @@ export function createAuthService(
     const stored = await prisma.emailToken.findUnique({
       where: { tokenHash: hashToken(token) },
     });
+
     if (!stored || stored.type !== type || stored.usedAt || stored.expiresAt < new Date()) {
       throw invalidLink();
     }
@@ -98,7 +77,7 @@ export function createAuthService(
       data: { usedAt: new Date() },
     });
     if (count === 0) throw invalidLink();
-    return stored.userId;
+    return { userId: stored.userId, newEmail: stored.newEmail };
   }
 
   return {
@@ -166,7 +145,7 @@ export function createAuthService(
     },
 
     async verifyEmail(token: string) {
-      const userId = await claimEmailToken(token, 'VERIFY_EMAIL');
+      const { userId } = await claimEmailToken(token, 'VERIFY_EMAIL');
       await prisma.user.update({
         where: { id: userId },
         data: { emailVerifiedAt: new Date() },
@@ -187,11 +166,26 @@ export function createAuthService(
     },
 
     async resetPassword(token: string, newPassword: string) {
-      const userId = await claimEmailToken(token, 'PASSWORD_RESET');
+      const { userId } = await claimEmailToken(token, 'PASSWORD_RESET');
       await prisma.user.update({
         where: { id: userId },
         data: { passwordHash: await hash(newPassword) },
       });
+      await revokeAllSessions(userId);
+    },
+
+    async confirmEmailChange(token: string) {
+      const { userId, newEmail } = await claimEmailToken(token, 'CHANGE_EMAIL');
+      if (!newEmail) throw invalidLink();
+      try {
+        await prisma.user.update({
+          where: { id: userId },
+          data: { email: newEmail, emailVerifiedAt: new Date() },
+        });
+      } catch (err) {
+        if (isUniqueViolation(err)) throw new ConflictError('That email address is already in use');
+        throw err;
+      }
       await revokeAllSessions(userId);
     },
 

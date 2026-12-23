@@ -50,3 +50,13 @@ export const passwordResetMail = (i: Input) =>
     action: 'Reset password',
     outro: 'This link expires in 1 hour. If you did not ask for this, you can safely ignore it.',
   });
+
+export const changeEmailMail = (i: Input) =>
+  build({
+    ...i,
+    subject: 'Confirm your new email address',
+    intro: 'You asked to use this address for your account. Confirm it to finish the change.',
+    action: 'Confirm new email',
+    outro:
+      'This link expires in 1 hour. If you did not ask for this, ignore this email and nothing will change.',
+  });

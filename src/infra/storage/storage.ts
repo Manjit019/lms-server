@@ -13,7 +13,7 @@ export type StorageService = {
   put(key: string, body: Readable, opts: { contentType: string }): Promise<void>;
   getDownloadUrl(
     key: string,
-    opts: { fileName: string; contentType: string; expiresInSeconds: number },
+    opts: { fileName: string; contentType: string; expiresInSeconds: number; inline?: boolean },
   ): Promise<string>;
   delete(key: string): Promise<void>;
   list(
@@ -36,9 +36,9 @@ type S3Config = {
   forcePathStyle: boolean;
 };
 
-const contentDisposition = (name: string) => {
+const contentDisposition = (name: string, inline = false) => {
   const ascii = name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+  return `${inline ? 'inline' : 'attachment'}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
 };
 
 export function createS3Storage(cfg: S3Config): StorageService {
@@ -82,7 +82,7 @@ export function createS3Storage(cfg: S3Config): StorageService {
         new GetObjectCommand({
           Bucket: cfg.bucket,
           Key: key,
-          ResponseContentDisposition: contentDisposition(opts.fileName),
+          ResponseContentDisposition: contentDisposition(opts.fileName, opts.inline),
           ResponseContentType: opts.contentType,
         }),
         { expiresIn: opts.expiresInSeconds },

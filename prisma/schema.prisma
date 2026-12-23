@@ -1,6 +1,6 @@
 generator client {
-    provider = "prisma-client"
-    output = "../src/generated/prisma"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
@@ -8,10 +8,10 @@ datasource db {
 }
 
 enum UserStatus {
-    ACTIVE
-    SUSPENDED
+  ACTIVE
+  SUSPENDED
 
-    @@map("user_status")
+  @@map("user_status")
 }
 
 enum OrgRole {
@@ -65,11 +65,18 @@ enum AttemptStatus {
 enum EmailTokenType {
   VERIFY_EMAIL
   PASSWORD_RESET
+  CHANGE_EMAIL
 
   @@map("email_token_type")
 }
 
+enum UserTheme {
+  SYSTEM
+  LIGHT
+  DARK
 
+  @@map("user_theme")
+}
 
 model User {
   id           String     @id @default(uuid(7)) @db.Uuid
@@ -77,12 +84,18 @@ model User {
   passwordHash String     @map("password_hash")
   name         String
   status       UserStatus @default(ACTIVE)
-  createdAt    DateTime   @default(now()) @map("created_at")
-  updatedAt    DateTime   @updatedAt @map("updated_at")
+  bio          String?
+  timezone     String     @default("UTC")
+  locale       String     @default("en")
+  theme        UserTheme  @default(SYSTEM)
+  avatarKey    String?    @map("avatar_key")
 
-  refreshTokens RefreshToken[]
-  memberships   Membership[]
-  createdCourses Course[]
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  refreshTokens       RefreshToken[]
+  memberships         Membership[]
+  createdCourses      Course[]
   uploadedAttachments Attachment[]
 
   emailVerifiedAt DateTime?    @map("email_verified_at")
@@ -101,6 +114,7 @@ model EmailToken {
   createdAt DateTime       @default(now()) @map("created_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  newEmail String? @map("new_email")
 
   @@index([userId, type])
   @@map("email_tokens")
@@ -132,7 +146,7 @@ model Organization {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   memberships Membership[]
-  courses Course[]
+  courses     Course[]
 
   @@map("organizations")
 }
@@ -170,11 +184,11 @@ model Course {
   org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   createdBy User?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
-  sections Section[]
+  sections    Section[]
   enrollments Enrollment[]
 
   @@unique([orgId, slug])
-  @@unique([id,orgId])
+  @@unique([id, orgId])
   @@index([orgId, status])
   @@map("courses")
 }
@@ -213,8 +227,8 @@ model Lesson {
   section Section @relation(fields: [sectionId, orgId, courseId], references: [id, orgId, courseId], onDelete: Cascade)
 
   attachments Attachment[]
-  progress LessonProgress[]
-  quizzes Quiz[]
+  progress    LessonProgress[]
+  quizzes     Quiz[]
 
   @@unique([id, orgId, courseId])
   @@index([sectionId, position])
@@ -251,9 +265,9 @@ model Enrollment {
   completedAt DateTime?        @map("completed_at")
   updatedAt   DateTime         @updatedAt @map("updated_at")
 
-  course     Course           @relation(fields: [courseId, orgId], references: [id, orgId], onDelete: Cascade)
-  membership Membership       @relation(fields: [orgId, userId], references: [orgId, userId], onDelete: Cascade)
-  progress   LessonProgress[]
+  course       Course           @relation(fields: [courseId, orgId], references: [id, orgId], onDelete: Cascade)
+  membership   Membership       @relation(fields: [orgId, userId], references: [orgId, userId], onDelete: Cascade)
+  progress     LessonProgress[]
   quizAttempts QuizAttempt[]
 
   @@unique([orgId, courseId, userId])

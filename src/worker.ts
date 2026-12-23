@@ -5,12 +5,13 @@ import { createS3Storage } from './infra/storage/storage.js';
 import { env } from './config/env.js';
 import { createSmtpMailer } from './infra/mail/mailer.js';
 import { Queue, Worker } from 'bullmq';
-import type { PasswordResetJob, VerifyEmailJob } from './infra/queue/queues.js';
+import type { EmailChangeJob, PasswordResetJob, VerifyEmailJob } from './infra/queue/queues.js';
 import { QUEUE_NAMES, redisConnection } from './infra/queue/queues.js';
 import { sendVerifyEmail } from './jobs/handlers/send-verify-email.js';
 import { sendPasswordReset } from './jobs/handlers/send-password-reset.js';
 import { cleanupTokens } from './jobs/handlers/cleanup-tokens.js';
 import { sweepOrphanFiles } from './jobs/handlers/sweep-orphan-files.js';
+import { sendEmailChange } from './jobs/handlers/send-email-change.js';
 
 const log = pino({
   level: env.LOG_LEVEL,
@@ -51,6 +52,8 @@ const emailWorker = new Worker(
         return sendVerifyEmail(ctx, job.data as VerifyEmailJob);
       case 'password-reset':
         return sendPasswordReset(ctx, job.data as PasswordResetJob);
+      case 'email-change':
+        return sendEmailChange(ctx, job.data as EmailChangeJob);
       default:
         throw new Error(`Unknown email job: ${job.name}`);
     }

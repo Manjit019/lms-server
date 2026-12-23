@@ -9,6 +9,7 @@ export const QUEUE_NAMES = {
 
 export type VerifyEmailJob = { userId: string };
 export type PasswordResetJob = { email: string };
+export type EmailChangeJob = { userId: string; newEmail: string };
 
 export function redisConnection(role: 'producer' | 'worker'): ConnectionOptions {
   const url = new URL(env.REDIS_URL);
@@ -33,6 +34,7 @@ const emailJobOptions: JobsOptions = {
 export type Jobs = {
   sendVerifyEmail(userId: string): Promise<void>;
   sendPasswordReset(email: string): Promise<void>;
+  sendEmailChange(userId: string, newEmail: string): Promise<void>;
   close(): Promise<void>;
 };
 
@@ -45,6 +47,9 @@ export function createJobs(): Jobs {
   return {
     async sendVerifyEmail(userId) {
       await emailQueue.add('verify-email', { userId } satisfies VerifyEmailJob);
+    },
+    async sendEmailChange(userId, newEmail) {
+      await emailQueue.add('email-change', { userId, newEmail } satisfies EmailChangeJob);
     },
     async sendPasswordReset(email) {
       await emailQueue.add('password-reset', { email } satisfies PasswordResetJob);
@@ -62,6 +67,9 @@ export function createMemoryJobs(): MemoryJobs {
     calls,
     async sendVerifyEmail(userId) {
       calls.push({ name: 'verify-email', data: { userId } });
+    },
+    async sendEmailChange(userId, newEmail) {
+      calls.push({ name: 'email-change', data: { userId, newEmail } });
     },
     async sendPasswordReset(email) {
       calls.push({ name: 'password-reset', data: { email } });
