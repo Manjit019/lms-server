@@ -22,6 +22,7 @@ import { enrollmentRoutes } from './modules/enrollments/enrollments.routes.js';
 import { quizRoutes } from './modules/quizzes/quizzes.routes.js';
 import jobs from './plugins/jobs.js';
 import { accountRoutes } from './modules/account/account.routes.js';
+import { settingsRoutes } from './modules/settings/settings.routes.js';
 
 export async function buildApp() {
   const app = Fastify({
@@ -59,6 +60,7 @@ export async function buildApp() {
   await app.register(authRoutes, { prefix: '/api/v1/auth' });
   await app.register(accountRoutes, { prefix: '/api/v1/users/me' });
   await app.register(organizationRoutes, { prefix: '/api/v1/orgs' });
+  await app.register(settingsRoutes, { prefix: '/api/v1/orgs/:orgId/settings' });
   await app.register(courseRoutes, { prefix: '/api/v1/orgs/:orgId/courses' });
   await app.register(curriculumRoutes, {
     prefix: '/api/v1/orgs/:orgId/courses/:courseId',

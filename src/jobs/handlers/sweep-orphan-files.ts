@@ -3,7 +3,7 @@ import { withTenant } from '../../shared/db/tenant.js';
 import type { JobContext } from '../context.js';
 
 const KEY_PATTERN =
-  /^orgs\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/attachments\//;
+  /^orgs\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(attachments|branding)\//;
 const PAGE_SIZE = 500;
 const MAX_PAGES = 200; // bounds one run; the next night continues
 
@@ -37,15 +37,24 @@ export async function sweepOrphanFiles(
       scanned++;
       if (object.lastModified.getTime() > cutoff) continue;
 
-      const orgId = KEY_PATTERN.exec(object.key)?.[1];
-      if (!orgId) continue;
+      const match = KEY_PATTERN.exec(object.key);
+      const orgId = match?.[1];
 
-      const record = await withTenant(ctx.prisma, orgId, (db) =>
-        db.attachment.findFirst({
-          where: { storageKey: object.key },
-          select: { id: true },
-        }),
-      );
+      if (!match || !orgId) continue;
+
+      const record =
+        match[2] === 'branding'
+          ? await ctx.prisma.organization.findFirst({
+              where: { id: orgId, logoKey: object.key },
+              select: { id: true },
+            })
+          : await withTenant(ctx.prisma, orgId, (db) =>
+              db.attachment.findFirst({
+                where: { storageKey: object.key },
+                select: { id: true },
+              }),
+            );
+
       if (record) continue;
 
       orphans++;

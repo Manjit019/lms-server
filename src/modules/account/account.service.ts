@@ -3,7 +3,6 @@ import { Readable } from 'node:stream';
 import { hash, verify } from '@node-rs/argon2';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Redis } from 'ioredis';
-import sharp from 'sharp';
 import type { PrismaClient, User } from '../../generated/prisma/client.js';
 import type { Jobs } from '../../infra/queue/queues.js';
 import type { StorageService } from '../../infra/storage/storage.js';
@@ -16,21 +15,9 @@ import {
 } from '../../shared/errors/app-error.js';
 import { createSessionRevocation } from '../auth/session-revocation.js';
 import { createUsersRepository } from '../users/users.repository.js';
+import { processImage } from '../../shared/files/images.js';
 
-const ALLOWED_IMAGE_FORMATS = new Set(['png', 'jpeg', 'webp']);
-const invalidImage = () => new BadRequestError('Upload a PNG, JPEG or WebP image');
 const invalidPassword = () => new AppError(400, 'INVALID_PASSWORD', 'Password is incorrect');
-
-async function toAvatar(input: Buffer) {
-  try {
-    const image = sharp(input, { limitInputPixels: 25_000_000, failOn: 'error' });
-    const { format } = await image.metadata();
-    if (!format || !ALLOWED_IMAGE_FORMATS.has(format)) throw invalidImage();
-    return await image.rotate().resize(256, 256, { fit: 'cover' }).webp({ quality: 85 }).toBuffer();
-  } catch (err) {
-    throw err instanceof AppError ? err : invalidImage();
-  }
-}
 
 export function createAccountService(deps: {
   prisma: PrismaClient;
@@ -108,7 +95,7 @@ export function createAccountService(deps: {
 
     async setAvatar(userId: string, upload: Buffer) {
       const user = await getUser(userId);
-      const processed = await toAvatar(upload);
+      const processed = await processImage(upload, { width: 256, height: 256, fit: 'cover' });
 
       const key = `users/${userId}/avatar-${randomUUID()}.webp`;
       await storage.put(key, Readable.from(processed), { contentType: 'image/webp' });

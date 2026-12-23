@@ -1,6 +1,5 @@
 import { z } from 'zod';
-
-const TIMEZONES = new Set([...Intl.supportedValuesOf('timeZone'), 'UTC']);
+import { localeSchema, timezoneSchema } from '../../shared/validation.js';
 
 const themeSchema = z.enum(['SYSTEM', 'LIGHT', 'DARK']);
 const email = z.string().trim().toLowerCase().email().max(254);
@@ -25,8 +24,8 @@ export const updateProfileBodySchema = z
   .object({
     name: z.string().trim().min(1).max(100),
     bio: z.string().trim().max(500).nullable(),
-    timezone: z.string().refine((tz) => TIMEZONES.has(tz), 'Unknown time zone'),
-    locale: z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/, 'Use a locale like "en" or "pt-BR"'),
+    timezone: timezoneSchema,
+    locale: localeSchema,
     theme: themeSchema,
   })
   .partial()

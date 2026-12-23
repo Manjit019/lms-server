@@ -11,6 +11,7 @@ import { toPage } from '../../shared/pagination.js';
 import { requireVisibleCourse } from '../courses/courses.access.js';
 import { coursesRepository } from '../courses/courses.repository.js';
 import { curriculumRepository } from '../curriculum/curriculum.repository.js';
+import { getOrgSettings } from '../settings/settings.access.js';
 import { progressOf, syncEnrollmentStatus } from './enrollments.progress.js';
 import { enrollmentsRepository as repo } from './enrollments.repository.js';
 
@@ -83,7 +84,28 @@ export function createEnrollmentsService(prisma: PrismaClient) {
   }
 
   return {
-    enrollSelf: (ctx: Ctx, courseId: string) => enrollUser(ctx, courseId, ctx.userId),
+    async enrollSelf(ctx: Ctx, courseId: string) {
+      await run(ctx, async (db) => {
+        const { enrollment } = await getOrgSettings(db, ctx.orgId);
+        if (!enrollment?.selfEnrollment) {
+          throw new AppError(
+            403,
+            'SELF_ENROLLMENT_DISABLED',
+            'This organization enrolls members by invitation only',
+          );
+        }
+        if (enrollment.requireVerifiedEmail) {
+          const user = await db.user.findUnique({
+            where: { id: ctx.userId },
+            select: { emailVerifiedAt: true },
+          });
+          if (!user?.emailVerifiedAt) {
+            throw new AppError(403, 'EMAIL_NOT_VERIFIED', 'Verify your email address to enroll');
+          }
+        }
+      });
+      return enrollUser(ctx, courseId, ctx.userId);
+    },
 
     async enrollMember(ctx: Ctx, courseId: string, userId: string) {
       try {
