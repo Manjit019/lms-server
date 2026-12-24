@@ -1,9 +1,21 @@
 import sharp from 'sharp';
 import { BadRequestError } from '../errors/app-error.js';
+import type { StorageService } from '../../infra/storage/storage.js';
 
 const ALLOWED_FORMAT = new Set(['png', 'jpeg', 'webp']);
 
 const invalidImage = () => new BadRequestError('Upload a PNG, JPEG or WebP image');
+
+export function signedImageUrl(storage: StorageService, key: string | null) {
+  return key
+    ? storage.getDownloadUrl(key, {
+        fileName: 'image.webp',
+        contentType: 'image/webp',
+        expiresInSeconds: 3600,
+        inline: true,
+      })
+    : Promise.resolve(null);
+}
 
 export async function processImage(
   input: Buffer,

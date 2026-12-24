@@ -8,6 +8,7 @@ import { isUniqueViolation } from '../../shared/db/errors.js';
 import { withTenant, type Db } from '../../shared/db/tenant.js';
 import { AppError, BadRequestError, NotFoundError } from '../../shared/errors/app-error.js';
 import { toPage } from '../../shared/pagination.js';
+import { findUnmetPrerequisites } from '../catalog/prerequisites.js';
 import { requireVisibleCourse } from '../courses/courses.access.js';
 import { coursesRepository } from '../courses/courses.repository.js';
 import { curriculumRepository } from '../curriculum/curriculum.repository.js';
@@ -110,6 +111,14 @@ export function createEnrollmentsService(prisma: PrismaClient) {
           if (!user?.emailVerifiedAt) {
             throw new AppError(403, 'EMAIL_NOT_VERIFIED', 'Verify your email address to enroll');
           }
+        }
+        const unmet = await findUnmetPrerequisites(db, courseId, ctx.userId);
+        if (unmet.length > 0) {
+          throw new AppError(
+            403,
+            'PREREQUISITES_NOT_MET',
+            `Complete these courses first: ${unmet.join(', ')}`,
+          );
         }
       });
       return enrollUser(ctx, courseId, ctx.userId);

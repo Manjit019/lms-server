@@ -57,6 +57,7 @@ export function createAccountService(deps: {
       email: user.email,
       name: user.name,
       bio: user.bio,
+      headline: user.headline,
       timezone: user.timezone,
       locale: user.locale,
       theme: user.theme,
@@ -85,6 +86,7 @@ export function createAccountService(deps: {
       input: {
         name?: string;
         bio?: string | null;
+        headline?: string | null;
         timezone?: string;
         locale?: string;
         theme?: 'SYSTEM' | 'LIGHT' | 'DARK';

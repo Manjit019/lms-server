@@ -88,6 +88,15 @@ enum EmailDeliveryStatus {
   @@map("email_delivery_status")
 }
 
+enum CourseLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  ALL_LEVELS
+
+  @@map("course_level")
+}
+
 model User {
   id           String     @id @default(uuid(7)) @db.Uuid
   email        String     @unique
@@ -99,6 +108,7 @@ model User {
   locale       String     @default("en")
   theme        UserTheme  @default(SYSTEM)
   avatarKey    String?    @map("avatar_key")
+  headline     String?
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -158,6 +168,7 @@ model Organization {
   description String?
   logoKey     String? @map("logo_key")
   settings    Json    @default("{}")
+  categories Category[]
   
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -180,10 +191,73 @@ model Membership {
   user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   enrollments Enrollment[]
+  courseInstructors CourseInstructor[]
 
   @@unique([orgId, userId])
   @@index([userId])
   @@map("memberships")
+}
+
+model Category {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  orgId       String   @map("org_id") @db.Uuid
+  parentId    String?  @map("parent_id") @db.Uuid
+  name        String
+  slug        String
+  description String?
+  position    Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  org      Organization     @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  parent   Category?        @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children Category[]       @relation("CategoryTree")
+  courses  CourseCategory[]
+
+  @@unique([id, orgId])
+  @@unique([orgId, slug])
+  @@index([orgId, parentId, position])
+  @@map("categories")
+}
+
+model CourseCategory {
+  orgId      String @map("org_id") @db.Uuid
+  courseId   String @map("course_id") @db.Uuid
+  categoryId String @map("category_id") @db.Uuid
+
+  course   Course   @relation(fields: [courseId, orgId], references: [id, orgId], onDelete: Cascade)
+  category Category @relation(fields: [categoryId, orgId], references: [id, orgId], onDelete: Restrict)
+
+  @@id([courseId, categoryId])
+  @@index([categoryId])
+  @@map("course_categories")
+}
+
+model CoursePrerequisite {
+  orgId          String @map("org_id") @db.Uuid
+  courseId       String @map("course_id") @db.Uuid
+  prerequisiteId String @map("prerequisite_id") @db.Uuid
+
+  course       Course @relation("CoursePrerequisites", fields: [courseId, orgId], references: [id, orgId], onDelete: Cascade)
+  prerequisite Course @relation("PrerequisiteOf", fields: [prerequisiteId, orgId], references: [id, orgId], onDelete: Cascade)
+
+  @@id([courseId, prerequisiteId])
+  @@index([prerequisiteId])
+  @@map("course_prerequisites")
+}
+
+model CourseInstructor {
+  orgId    String @map("org_id") @db.Uuid
+  courseId String @map("course_id") @db.Uuid
+  userId   String @map("user_id") @db.Uuid
+  position Int
+
+  course     Course     @relation(fields: [courseId, orgId], references: [id, orgId], onDelete: Cascade)
+  membership Membership @relation(fields: [orgId, userId], references: [orgId, userId], onDelete: Cascade)
+
+  @@id([courseId, userId])
+  @@index([userId])
+  @@map("course_instructors")
 }
 
 model Course {
@@ -193,6 +267,21 @@ model Course {
   slug        String
   summary     String?
   status      CourseStatus @default(DRAFT)
+  description   String?
+  level         CourseLevel?
+  language      String               @default("en")
+  objectives    String[]             @default([])
+  tags          String[]             @default([])
+  keywords      String[]             @default([])
+  thumbnailKey  String?              @map("thumbnail_key")
+  promoVideoUrl String?              @map("promo_video_url")
+
+  categories    CourseCategory[]
+  instructors   CourseInstructor[]
+  prerequisites CoursePrerequisite[] @relation("CoursePrerequisites")
+  requiredBy    CoursePrerequisite[] @relation("PrerequisiteOf")
+
+
   publishedAt DateTime?    @map("published_at")
   createdById String?      @map("created_by_id") @db.Uuid
   createdAt   DateTime     @default(now()) @map("created_at")
@@ -207,6 +296,7 @@ model Course {
   @@unique([orgId, slug])
   @@unique([id, orgId])
   @@index([orgId, status])
+  @@index([tags], type: Gin)
   @@map("courses")
 }
 

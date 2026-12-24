@@ -59,13 +59,17 @@ export function createCoursesService(prisma: PrismaClient) {
       input: { title: string; slug: string; summary?: string },
     ) {
       try {
-        const course = await withTenant(prisma, ctx.orgId, (db) =>
-          courses.create(db, {
+        const course = await withTenant(prisma, ctx.orgId, async (db) => {
+          const created = await courses.create(db, {
             ...input,
             orgId: ctx.orgId,
             createdById: ctx.userId,
-          }),
-        );
+          });
+          await db.courseInstructor.create({
+            data: { orgId: ctx.orgId, courseId: created.id, userId: ctx.userId, position: 0 },
+          });
+          return created;
+        });
         return toCourse(course);
       } catch (err) {
         if (isUniqueViolation(err)) throw slugTaken();

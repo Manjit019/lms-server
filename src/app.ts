@@ -25,6 +25,8 @@ import { accountRoutes } from './modules/account/account.routes.js';
 import { settingsRoutes } from './modules/settings/settings.routes.js';
 import realtime from './plugins/realtime.js';
 import { notificationRoutes } from './modules/notifications/notifications.routes.js';
+import { categoryRoutes } from './modules/catalog/categories.routes.js';
+import { courseCatalogRoutes } from './modules/catalog/course-catalog.routes.js';
 
 export async function buildApp() {
   const app = Fastify({
@@ -65,6 +67,10 @@ export async function buildApp() {
   await app.register(organizationRoutes, { prefix: '/api/v1/orgs' });
   await app.register(settingsRoutes, { prefix: '/api/v1/orgs/:orgId/settings' });
   await app.register(courseRoutes, { prefix: '/api/v1/orgs/:orgId/courses' });
+  await app.register(categoryRoutes, { prefix: '/api/v1/orgs/:orgId' });
+  await app.register(courseCatalogRoutes, {
+    prefix: '/api/v1/orgs/:orgId/courses/:courseId',
+  });
   await app.register(curriculumRoutes, {
     prefix: '/api/v1/orgs/:orgId/courses/:courseId',
   });
