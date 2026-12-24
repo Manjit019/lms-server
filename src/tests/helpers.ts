@@ -90,3 +90,17 @@ export function jobContext(app: App, mailer: JobContext['mailer']): JobContext {
     log: { info() {}, warn() {}, error() {} },
   };
 }
+
+// Polls until `check` returns something truthy (or throws after the timeout)
+export async function waitFor<T>(
+  check: () => Promise<T | false | undefined | null>,
+  timeoutMs = 8000,
+): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const result = await check();
+    if (result) return result;
+    if (Date.now() > deadline) throw new Error('Timed out waiting for condition');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}

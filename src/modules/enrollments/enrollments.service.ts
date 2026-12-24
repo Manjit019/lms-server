@@ -11,6 +11,7 @@ import { toPage } from '../../shared/pagination.js';
 import { requireVisibleCourse } from '../courses/courses.access.js';
 import { coursesRepository } from '../courses/courses.repository.js';
 import { curriculumRepository } from '../curriculum/curriculum.repository.js';
+import { recordEvent } from '../events/events.js';
 import { getOrgSettings } from '../settings/settings.access.js';
 import { progressOf, syncEnrollmentStatus } from './enrollments.progress.js';
 import { enrollmentsRepository as repo } from './enrollments.repository.js';
@@ -55,6 +56,13 @@ export function createEnrollmentsService(prisma: PrismaClient) {
               completedAt: null,
             })
           : await repo.create(db, { orgId: ctx.orgId, courseId, userId });
+
+        await recordEvent(db, 'enrollment.created', {
+          orgId: ctx.orgId,
+          actorId: ctx.userId,
+          payload: { courseId, userId, enrolledBy: ctx.userId },
+        });
+
         const synced = await syncEnrollmentStatus(db, enrollment);
         return {
           created: true,
@@ -184,6 +192,11 @@ export function createEnrollmentsService(prisma: PrismaClient) {
             courseId,
             lessonId,
             userId: ctx.userId,
+          });
+          await recordEvent(db, 'lesson.completed', {
+            orgId: ctx.orgId,
+            actorId: ctx.userId,
+            payload: { courseId, lessonId, userId: ctx.userId, via: 'manual' },
           });
         } else {
           await repo.markIncomplete(db, lessonId, ctx.userId);

@@ -17,6 +17,7 @@ import { requireVisibleCourse } from '../courses/courses.access.js';
 import { curriculumRepository } from '../curriculum/curriculum.repository.js';
 import { completeLesson } from '../enrollments/enrollments.progress.js';
 import { enrollmentsRepository } from '../enrollments/enrollments.repository.js';
+import { recordEvent } from '../events/events.js';
 import { gradeQuiz, type SubmittedAnswer } from './quizzes.grading.js';
 import { quizzesRepository as repo } from './quizzes.repository.js';
 import type { QuestionInput } from './quizzes.schema.js';
@@ -180,6 +181,19 @@ export function createQuizzesService(prisma: PrismaClient) {
       timedOut,
       answers,
       results: graded.results,
+    });
+    await recordEvent(db, 'quiz.attempt_submitted', {
+      orgId: quiz.orgId,
+      actorId: attempt.userId,
+      payload: {
+        courseId: quiz.courseId,
+        lessonId: quiz.lessonId,
+        userId: attempt.userId,
+        attemptNumber: attempt.attemptNumber,
+        scorePercent: percent,
+        passed,
+        timedOut,
+      },
     });
     return { updated, passed };
   }

@@ -14,6 +14,7 @@ import type { Redis } from 'ioredis';
 import type { Jobs } from '../../infra/queue/queues.js';
 import type { FastifyBaseLogger } from 'fastify';
 import { createSessionRevocation } from './session-revocation.js';
+import { recordEvent } from '../events/events.js';
 
 type ClientMeta = {
   ip?: string;
@@ -167,9 +168,15 @@ export function createAuthService(
 
     async resetPassword(token: string, newPassword: string) {
       const { userId } = await claimEmailToken(token, 'PASSWORD_RESET');
-      await prisma.user.update({
-        where: { id: userId },
-        data: { passwordHash: await hash(newPassword) },
+      await prisma.$transaction(async (tx) => {
+        await tx.user.update({
+          where: { id: userId },
+          data: { passwordHash: await hash(newPassword) },
+        });
+        await recordEvent(tx, 'account.password_changed', {
+          actorId: userId,
+          payload: { userId },
+        });
       });
       await revokeAllSessions(userId);
     },
@@ -178,9 +185,19 @@ export function createAuthService(
       const { userId, newEmail } = await claimEmailToken(token, 'CHANGE_EMAIL');
       if (!newEmail) throw invalidLink();
       try {
-        await prisma.user.update({
-          where: { id: userId },
-          data: { email: newEmail, emailVerifiedAt: new Date() },
+        await prisma.$transaction(async (tx) => {
+          const before = await tx.user.findUniqueOrThrow({
+            where: { id: userId },
+            select: { email: true },
+          });
+          await tx.user.update({
+            where: { id: userId },
+            data: { email: newEmail, emailVerifiedAt: new Date() },
+          });
+          await recordEvent(tx, 'account.email_changed', {
+            actorId: userId,
+            payload: { userId, oldEmail: before.email, newEmail },
+          });
         });
       } catch (err) {
         if (isUniqueViolation(err)) throw new ConflictError('That email address is already in use');

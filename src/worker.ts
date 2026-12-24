@@ -12,6 +12,11 @@ import { sendPasswordReset } from './jobs/handlers/send-password-reset.js';
 import { cleanupTokens } from './jobs/handlers/cleanup-tokens.js';
 import { sweepOrphanFiles } from './jobs/handlers/sweep-orphan-files.js';
 import { sendEmailChange } from './jobs/handlers/send-email-change.js';
+import { Redis } from 'ioredis';
+import { startLoop } from './jobs/loop.js';
+import { dispatchPendingEvents } from './jobs/handlers/dispatch-events.js';
+import { deliverPendingEmails } from './jobs/handlers/deliver-notification-emails.js';
+import { pruneHistory } from './jobs/handlers/prune-history.js';
 
 const log = pino({
   level: env.LOG_LEVEL,
@@ -44,6 +49,19 @@ const ctx: JobContext = {
   }),
 };
 
+const redis = new Redis(env.REDIS_URL);
+
+const stopDispatcher = startLoop(
+  'event-dispatcher',
+  () => dispatchPendingEvents({ prisma, redis, log }),
+  log,
+);
+const stopEmailDelivery = startLoop(
+  'notification-emails',
+  () => deliverPendingEmails({ prisma, mailer: ctx.mailer, log }),
+  log,
+);
+
 const emailWorker = new Worker(
   QUEUE_NAMES.email,
   async (job) => {
@@ -69,6 +87,8 @@ const maintenanceWorker = new Worker(
         return cleanupTokens(ctx);
       case 'sweep-orphan-files':
         return sweepOrphanFiles(ctx);
+      case 'prune-history':
+        return pruneHistory(ctx);
       default:
         throw new Error(`Unknown maintenance job: ${job.name}`);
     }
@@ -108,12 +128,24 @@ await maintenanceQueue.upsertJobScheduler(
   { name: 'sweep-orphan-files', opts: scheduledOptions },
 );
 
+await maintenanceQueue.upsertJobScheduler(
+  'prune-history',
+  { pattern: '0 4 * * *' },
+  { name: 'prune-history', opts: scheduledOptions },
+);
+
 log.info('Worker started');
 
 const shutdown = async (signal: string) => {
   log.info(`${signal} received, shutting down worker`);
-  await Promise.all([emailWorker.close(), maintenanceWorker.close()]);
+  await Promise.all([
+    emailWorker.close(),
+    maintenanceWorker.close(),
+    stopDispatcher(),
+    stopEmailDelivery(),
+  ]);
   await maintenanceQueue.close();
+  await redis.quit();
   await prisma.$disconnect();
   process.exit(0);
 };

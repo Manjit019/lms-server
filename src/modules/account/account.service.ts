@@ -16,6 +16,7 @@ import {
 import { createSessionRevocation } from '../auth/session-revocation.js';
 import { createUsersRepository } from '../users/users.repository.js';
 import { processImage } from '../../shared/files/images.js';
+import { recordEvent } from '../events/events.js';
 
 const invalidPassword = () => new AppError(400, 'INVALID_PASSWORD', 'Password is incorrect');
 
@@ -125,9 +126,15 @@ export function createAccountService(deps: {
       const user = await getUser(userId);
       await requirePassword(user, input.currentPassword);
 
-      await prisma.user.update({
-        where: { id: userId },
-        data: { passwordHash: await hash(input.newPassword) },
+      await prisma.$transaction(async (tx) => {
+        await tx.user.update({
+          where: { id: userId },
+          data: { passwordHash: await hash(input.newPassword) },
+        });
+        await recordEvent(tx, 'account.password_changed', {
+          actorId: userId,
+          payload: { userId },
+        });
       });
       await sessions.revokeAllSessions(userId, currentSessionId);
     },

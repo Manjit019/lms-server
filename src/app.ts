@@ -23,6 +23,8 @@ import { quizRoutes } from './modules/quizzes/quizzes.routes.js';
 import jobs from './plugins/jobs.js';
 import { accountRoutes } from './modules/account/account.routes.js';
 import { settingsRoutes } from './modules/settings/settings.routes.js';
+import realtime from './plugins/realtime.js';
+import { notificationRoutes } from './modules/notifications/notifications.routes.js';
 
 export async function buildApp() {
   const app = Fastify({
@@ -55,6 +57,7 @@ export async function buildApp() {
   await app.register(storage);
   await app.register(multipart);
   await app.register(jobs);
+  await app.register(realtime);
 
   await app.register(healthRoutes, { prefix: '/health' });
   await app.register(authRoutes, { prefix: '/api/v1/auth' });
@@ -75,6 +78,8 @@ export async function buildApp() {
   await app.register(quizRoutes, {
     prefix: '/api/v1/orgs/:orgId/courses/:courseId',
   });
+
+  await app.register(notificationRoutes, { prefix: '/api/v1/notifications' });
 
   return app;
 }

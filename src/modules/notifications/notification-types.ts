@@ -1,0 +1,48 @@
+type TypeDefinition = {
+  category: string;
+  label: string;
+  defaults: { inApp: boolean; email: boolean };
+  mandatory: boolean;
+};
+
+export const NOTIFICATION_TYPES = {
+  'enrollment.assigned': {
+    category: 'Courses',
+    label: 'Someone enrolls you in a course',
+    defaults: { inApp: true, email: true },
+    mandatory: false,
+  },
+  'course.new_enrollment': {
+    category: 'Courses',
+    label: 'A learner enrolls in a course you created',
+    defaults: { inApp: true, email: false },
+    mandatory: false,
+  },
+  'course.completed': {
+    category: 'Progress',
+    label: 'You complete a course',
+    defaults: { inApp: true, email: true },
+    mandatory: false,
+  },
+  'account.password_changed': {
+    category: 'Security',
+    label: 'Your password is changed',
+    defaults: { inApp: true, email: true },
+    mandatory: true,
+  },
+  'account.email_changed': {
+    category: 'Security',
+    label: 'Your email address is changed',
+    defaults: { inApp: true, email: true },
+    mandatory: true,
+  },
+} as const satisfies Record<string, TypeDefinition>;
+
+export type NotificationType = keyof typeof NOTIFICATION_TYPES;
+
+export const NOTIFICATION_TYPE_LIST = Object.keys(NOTIFICATION_TYPES) as [
+  NotificationType,
+  ...NotificationType[],
+];
+
+export const definitionOf = (type: NotificationType): TypeDefinition => NOTIFICATION_TYPES[type];

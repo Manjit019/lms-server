@@ -78,6 +78,16 @@ enum UserTheme {
   @@map("user_theme")
 }
 
+enum EmailDeliveryStatus {
+  NONE
+  PENDING
+  SENDING
+  SENT
+  FAILED
+
+  @@map("email_delivery_status")
+}
+
 model User {
   id           String     @id @default(uuid(7)) @db.Uuid
   email        String     @unique
@@ -100,6 +110,9 @@ model User {
 
   emailVerifiedAt DateTime?    @map("email_verified_at")
   emailTokens     EmailToken[]
+
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
 
   @@map("users")
 }
@@ -377,4 +390,61 @@ model QuizAttempt {
   @@unique([quizId, userId, attemptNumber])
   @@index([quizId, userId])
   @@map("quiz_attempts")
+}
+
+model DomainEvent {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  orgId       String?   @map("org_id") @db.Uuid
+  type        String
+  actorId     String?   @map("actor_id") @db.Uuid
+  payload     Json
+  occurredAt  DateTime  @default(now()) @map("occurred_at")
+  processedAt DateTime? @map("processed_at")
+  failedAt    DateTime? @map("failed_at")
+  attempts    Int       @default(0)
+  availableAt DateTime  @default(now()) @map("available_at")
+  lastError   String?   @map("last_error")
+
+  @@index([orgId, occurredAt])
+  @@map("domain_events")
+}
+
+model Notification {
+  id               String              @id @default(uuid(7)) @db.Uuid
+  userId           String              @map("user_id") @db.Uuid
+  orgId            String?             @map("org_id") @db.Uuid
+  type             String
+  title            String
+  body             String
+  link             String? 
+  dedupeKey        String              @map("dedupe_key")
+  deliverInApp     Boolean             @map("deliver_in_app")
+  readAt           DateTime?           @map("read_at")
+  createdAt        DateTime            @default(now()) @map("created_at")
+  emailTo          String?             @map("email_to") 
+  emailStatus      EmailDeliveryStatus @default(NONE) @map("email_status")
+  emailAttempts    Int                 @default(0) @map("email_attempts")
+  emailAvailableAt DateTime            @default(now()) @map("email_available_at")
+  emailLockedUntil DateTime?           @map("email_locked_until")
+  emailSentAt      DateTime?           @map("email_sent_at")
+  emailLastError   String?             @map("email_last_error")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, id])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  id      String    @id @default(uuid(7)) @db.Uuid
+  userId  String    @map("user_id") @db.Uuid
+  type    String
+  inApp   Boolean?  @map("in_app")
+  email   Boolean?
+
+  user    User  @relation(fields: [userId],references: [id], onDelete: Cascade)
+
+  @@unique([userId, type])
+  @@map("notification_preferences")
 }

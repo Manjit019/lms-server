@@ -60,3 +60,22 @@ export const changeEmailMail = (i: Input) =>
     outro:
       'This link expires in 1 hour. If you did not ask for this, ignore this email and nothing will change.',
   });
+
+export const notificationMail = (i: {
+  to: string;
+  name: string;
+  title: string;
+  body: string;
+  link?: string;
+}): Mail => ({
+  to: i.to,
+  subject: i.title.replace(/[\r\n]+/g, ' '),
+  text:
+    `Hi ${i.name},\n\n${i.body}\n` +
+    (i.link ? `\nOpen: ${i.link}\n` : '') +
+    '\nYou can choose which notifications you receive in your account settings.\n',
+  html:
+    `<p>Hi ${escapeHtml(i.name)},</p><p>${escapeHtml(i.body)}</p>` +
+    (i.link ? `<p><a href="${escapeHtml(i.link)}">Open</a></p>` : '') +
+    '<p style="color:#666">You can choose which notifications you receive in your account settings.</p>',
+});
