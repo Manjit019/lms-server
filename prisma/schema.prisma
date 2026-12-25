@@ -193,6 +193,10 @@ model Membership {
   enrollments Enrollment[]
   courseInstructors CourseInstructor[]
   reviews CourseReview[]
+  learningDays    LearningDay[]
+  courseBookmarks CourseBookmark[]
+  lessonBookmarks LessonBookmark[]
+  lessonNotes     LessonNote[]
 
   @@unique([orgId, userId])
   @@index([userId])
@@ -287,7 +291,7 @@ model Course {
   featuredAt  DateTime? @map("featured_at")
 
   reviews CourseReview[]
-
+  bookmarks   CourseBookmark[]
 
   publishedAt DateTime?    @map("published_at")
   createdById String?      @map("created_by_id") @db.Uuid
@@ -364,10 +368,95 @@ model Lesson {
   progress    LessonProgress[]
   quizzes     Quiz[]
 
+  activity  LessonActivity[]
+  bookmarks LessonBookmark[]
+  notes     LessonNote[]
+
   @@unique([id, orgId, courseId])
   @@index([sectionId, position])
   @@index([courseId])
   @@map("lessons")
+}
+
+model LessonActivity {
+  orgId            String    @map("org_id") @db.Uuid
+  courseId         String    @map("course_id") @db.Uuid
+  lessonId         String    @map("lesson_id") @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  firstViewedAt    DateTime  @default(now()) @map("first_viewed_at")
+  lastViewedAt     DateTime  @default(now()) @map("last_viewed_at")
+  viewCount        Int       @default(1) @map("view_count")
+  positionSeconds  Int       @default(0) @map("position_seconds")
+  timeSpentSeconds Int       @default(0) @map("time_spent_seconds")
+  lastHeartbeatAt  DateTime? @map("last_heartbeat_at")
+
+  lesson     Lesson     @relation(fields: [lessonId, orgId, courseId], references: [id, orgId, courseId], onDelete: Cascade)
+  enrollment Enrollment @relation(fields: [orgId, courseId, userId], references: [orgId, courseId, userId], onDelete: Cascade)
+
+  @@id([lessonId, userId])
+  @@index([userId, lastViewedAt(sort: Desc)])
+  @@index([courseId, userId])
+  @@map("lesson_activity")
+}
+
+model LearningDay {
+  orgId         String   @map("org_id") @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  day           DateTime @db.Date
+  activeSeconds Int      @default(0) @map("active_seconds")
+
+  membership Membership @relation(fields: [orgId, userId], references: [orgId, userId], onDelete: Cascade)
+
+  @@id([orgId, userId, day])
+  @@map("learning_days")
+}
+
+model CourseBookmark {
+  orgId     String   @map("org_id") @db.Uuid
+  courseId  String   @map("course_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  course     Course     @relation(fields: [courseId, orgId], references: [id, orgId], onDelete: Cascade)
+  membership Membership @relation(fields: [orgId, userId], references: [orgId, userId], onDelete: Cascade)
+
+  @@id([courseId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("course_bookmarks")
+}
+
+model LessonBookmark {
+  orgId     String   @map("org_id") @db.Uuid
+  courseId  String   @map("course_id") @db.Uuid
+  lessonId  String   @map("lesson_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  lesson     Lesson     @relation(fields: [lessonId, orgId, courseId], references: [id, orgId, courseId], onDelete: Cascade)
+  membership Membership @relation(fields: [orgId, userId], references: [orgId, userId], onDelete: Cascade)
+
+  @@id([lessonId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("lesson_bookmarks")
+}
+
+model LessonNote {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  orgId        String   @map("org_id") @db.Uuid
+  courseId     String   @map("course_id") @db.Uuid
+  lessonId     String   @map("lesson_id") @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  body         String
+  videoSeconds Int?     @map("video_seconds")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  lesson     Lesson     @relation(fields: [lessonId, orgId, courseId], references: [id, orgId, courseId], onDelete: Cascade)
+  membership Membership @relation(fields: [orgId, userId], references: [orgId, userId], onDelete: Cascade)
+
+  @@index([lessonId, userId])
+  @@index([userId, id])
+  @@map("lesson_notes")
 }
 
 model Attachment {
@@ -403,6 +492,7 @@ model Enrollment {
   membership   Membership       @relation(fields: [orgId, userId], references: [orgId, userId], onDelete: Cascade)
   progress     LessonProgress[]
   quizAttempts QuizAttempt[]
+  lessonActivity  LessonActivity[]
 
   @@unique([orgId, courseId, userId])
   @@index([courseId, status])
