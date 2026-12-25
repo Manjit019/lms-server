@@ -23,6 +23,7 @@ const toLesson = (l: Lesson) => ({
   videoUrl: l.videoUrl,
   durationSeconds: l.durationSeconds,
   position: l.position,
+  isPreview: l.isPreview,
   createdAt: l.createdAt.toISOString(),
   updatedAt: l.updatedAt.toISOString(),
 });
@@ -155,8 +156,10 @@ export function createCurriculumService(prisma: PrismaClient) {
 
     getLesson(ctx: Ctx & { userId: string }, courseId: string, lessonId: string) {
       return run(ctx, async (db) => {
-        await requireContentAccess(db, ctx, courseId);
         const lesson = await repo.findLesson(db, courseId, lessonId);
+        // Previews are open to anyone who can see the course; everything else needs an enrollment
+        if (lesson?.isPreview) await requireVisibleCourse(db, ctx, courseId);
+        else await requireContentAccess(db, ctx, courseId);
         if (!lesson) throw new NotFoundError('Lesson not found');
         return toLesson(lesson);
       });
@@ -172,6 +175,7 @@ export function createCurriculumService(prisma: PrismaClient) {
         videoUrl?: string | null;
         durationSeconds?: number | null;
         sectionId?: string;
+        isPreview?: boolean;
       },
     ) {
       return run(ctx, async (db) => {
@@ -187,6 +191,9 @@ export function createCurriculumService(prisma: PrismaClient) {
         }
         if (existing.type === 'VIDEO' && input.videoUrl === null) {
           throw new BadRequestError('A video lesson needs a video URL');
+        }
+        if (existing.type === 'QUIZ' && input.isPreview) {
+          throw new BadRequestError('Quiz lessons cannot be previews');
         }
 
         const { sectionId, ...fields } = input;

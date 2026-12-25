@@ -192,6 +192,7 @@ model Membership {
 
   enrollments Enrollment[]
   courseInstructors CourseInstructor[]
+  reviews CourseReview[]
 
   @@unique([orgId, userId])
   @@index([userId])
@@ -281,6 +282,12 @@ model Course {
   prerequisites CoursePrerequisite[] @relation("CoursePrerequisites")
   requiredBy    CoursePrerequisite[] @relation("PrerequisiteOf")
 
+  ratingCount Int       @default(0) @map("rating_count")
+  ratingSum   Int       @default(0) @map("rating_sum")
+  featuredAt  DateTime? @map("featured_at")
+
+  reviews CourseReview[]
+
 
   publishedAt DateTime?    @map("published_at")
   createdById String?      @map("created_by_id") @db.Uuid
@@ -298,6 +305,25 @@ model Course {
   @@index([orgId, status])
   @@index([tags], type: Gin)
   @@map("courses")
+}
+
+model CourseReview {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  orgId     String   @map("org_id") @db.Uuid
+  courseId  String   @map("course_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  rating    Int
+  title     String?
+  body      String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  course     Course     @relation(fields: [courseId, orgId], references: [id, orgId], onDelete: Cascade)
+  membership Membership @relation(fields: [orgId, userId], references: [orgId, userId], onDelete: Cascade)
+
+  @@unique([courseId, userId])
+  @@index([courseId, id])
+  @@map("course_reviews")
 }
 
 model Section {
@@ -328,6 +354,7 @@ model Lesson {
   videoUrl        String?    @map("video_url")
   durationSeconds Int?       @map("duration_seconds")
   position        Int
+  isPreview Boolean @default(false) @map("is_preview")
   createdAt       DateTime   @default(now()) @map("created_at")
   updatedAt       DateTime   @updatedAt @map("updated_at")
 

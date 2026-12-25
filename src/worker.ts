@@ -17,6 +17,7 @@ import { startLoop } from './jobs/loop.js';
 import { dispatchPendingEvents } from './jobs/handlers/dispatch-events.js';
 import { deliverPendingEmails } from './jobs/handlers/deliver-notification-emails.js';
 import { pruneHistory } from './jobs/handlers/prune-history.js';
+import { reconcileRatings } from './jobs/handlers/reconcile-ratings.js';
 
 const log = pino({
   level: env.LOG_LEVEL,
@@ -89,6 +90,9 @@ const maintenanceWorker = new Worker(
         return sweepOrphanFiles(ctx);
       case 'prune-history':
         return pruneHistory(ctx);
+      case 'reconcile-ratings':
+        return reconcileRatings(ctx);
+
       default:
         throw new Error(`Unknown maintenance job: ${job.name}`);
     }
@@ -132,6 +136,12 @@ await maintenanceQueue.upsertJobScheduler(
   'prune-history',
   { pattern: '0 4 * * *' },
   { name: 'prune-history', opts: scheduledOptions },
+);
+
+await maintenanceQueue.upsertJobScheduler(
+  'reconcile-ratings',
+  { pattern: '0 5 * * *' },
+  { name: 'reconcile-ratings', opts: scheduledOptions },
 );
 
 log.info('Worker started');

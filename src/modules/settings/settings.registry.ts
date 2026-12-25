@@ -37,6 +37,14 @@ export const SECTIONS = {
     })
     .partial()
     .strict(),
+
+  catalog: z
+    .object({
+      publicCatalog: z.boolean(),
+      reviewsEnabled: z.boolean(),
+    })
+    .partial()
+    .strict(),
 };
 
 type Sections = typeof SECTIONS;
@@ -49,6 +57,7 @@ export const DEFAULTS: OrgSettings = {
   locale: { timezone: 'UTC', language: 'en' },
   contact: { supportEmail: null, website: null },
   enrollment: { selfEnrollment: true, requireVerifiedEmail: false },
+  catalog: { publicCatalog: false, reviewsEnabled: true },
 };
 
 export const setSchema = z.object(SECTIONS).partial().strict();

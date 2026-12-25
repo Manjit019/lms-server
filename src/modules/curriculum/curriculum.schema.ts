@@ -41,6 +41,7 @@ export const updateLessonBodySchema = z
     videoUrl: videoUrl.nullable(),
     durationSeconds: duration.nullable(),
     sectionId: z.string().uuid(),
+    isPreview: z.boolean(),
   })
   .partial()
   .refine((body) => Object.keys(body).length > 0, 'Provide at least one field');
@@ -63,6 +64,7 @@ export const lessonSummarySchema = z.object({
   type: lessonTypeSchema,
   durationSeconds: z.number().nullable(),
   position: z.number(),
+  isPreview: z.boolean(),
 });
 
 export const outlineSchema = z.object({

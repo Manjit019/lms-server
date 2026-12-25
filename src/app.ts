@@ -27,6 +27,8 @@ import realtime from './plugins/realtime.js';
 import { notificationRoutes } from './modules/notifications/notifications.routes.js';
 import { categoryRoutes } from './modules/catalog/categories.routes.js';
 import { courseCatalogRoutes } from './modules/catalog/course-catalog.routes.js';
+import { memberDiscoveryRoutes } from './modules/discovery/discovery.member.routes.js';
+import { publicDiscoveryRoutes } from './modules/discovery/discovery.public.routes.js';
 
 export async function buildApp() {
   const app = Fastify({
@@ -86,6 +88,9 @@ export async function buildApp() {
   });
 
   await app.register(notificationRoutes, { prefix: '/api/v1/notifications' });
+
+  await app.register(memberDiscoveryRoutes, { prefix: '/api/v1/orgs/:orgId' });
+  await app.register(publicDiscoveryRoutes, { prefix: '/api/v1/public/orgs/:orgSlug' });
 
   return app;
 }

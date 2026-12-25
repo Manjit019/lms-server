@@ -22,6 +22,7 @@ export const curriculumRepository = {
             type: true,
             durationSeconds: true,
             position: true,
+            isPreview: true,
           },
         },
       },
@@ -98,6 +99,7 @@ export const curriculumRepository = {
       durationSeconds?: number | null;
       sectionId?: string;
       position?: number;
+      isPreview?: boolean;
     },
   ) => db.lesson.update({ where: { id }, data }),
 
