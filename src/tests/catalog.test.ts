@@ -218,8 +218,8 @@ describe('catalog metadata', () => {
     expect((await fetch(firstUrl)).status).toBe(404); // the replaced file is gone
 
     // The sweeper keeps the current thumbnail and removes a stale one
-    const course = await app.prisma.course.findUniqueOrThrow({ where: { id: course1 } });
-    const currentKey = course.thumbnailKey ?? '';
+    const course = await app.prisma.course.findUnique({ where: { id: course1 } });
+    const currentKey = course?.thumbnailKey ?? '';
     const staleKey = `orgs/${orgId}/courses/${course1}/thumbnail-${randomUUID()}.webp`;
     const old = new Date(Date.now() - 48 * 60 * 60 * 1000);
     const deleted: string[] = [];

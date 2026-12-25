@@ -25,7 +25,7 @@ export const updateProfileBodySchema = z
   .object({
     name: z.string().trim().min(1).max(100),
     bio: z.string().trim().max(500).nullable(),
-    headlline: z.string().trim().max(120).nullable(),
+    headline: z.string().trim().max(120).nullable(),
     timezone: timezoneSchema,
     locale: localeSchema,
     theme: themeSchema,
