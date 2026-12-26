@@ -143,4 +143,53 @@ export const EVENT_HANDLERS: Record<string, Handler> = {
       },
     ];
   },
+
+  'announcement.published': async (db, event) => {
+    const p = payloadOf<'announcement.published'>(event);
+    const announcement = await db.announcement.findUnique({
+      where: { id: p.announcementId },
+      include: {
+        courses: { select: { courseId: true } },
+        groups: { select: { groupId: true } },
+      },
+    });
+    if (!announcement || !announcement.publishedAt) return [];
+
+    const recipients = new Set<string>();
+    if (announcement.audience === 'ALL') {
+      const members = await db.membership.findMany({
+        where: { orgId: announcement.orgId },
+        select: { userId: true },
+      });
+      for (const m of members) recipients.add(m.userId);
+    } else {
+      const enrolled = await db.enrollment.findMany({
+        where: {
+          courseId: { in: announcement.courses.map((c) => c.courseId) },
+          status: { not: 'DROPPED' },
+        },
+        select: { userId: true },
+      });
+      const grouped = await db.groupMember.findMany({
+        where: { groupId: { in: announcement.groups.map((g) => g.groupId) } },
+        select: { userId: true },
+      });
+      for (const row of [...enrolled, ...grouped]) recipients.add(row.userId);
+    }
+    if (announcement.authorId) recipients.delete(announcement.authorId);
+
+    const type = p.urgent ? 'announcement.urgent' : 'announcement.new';
+    const snippet = announcement.body.replace(/\s+/g, ' ').trim().slice(0, 160);
+    return [...recipients].map((userId) => ({
+      userId,
+      type,
+      title: announcement.title,
+      body: snippet,
+      link: `/orgs/${announcement.orgId}/announcements/${announcement.id}`,
+      orgId: announcement.orgId,
+      deliverInApp: true,
+      emailStatus: p.urgent ? 'PENDING' : 'NONE',
+      dedupeKey: dedupe(event, type, userId),
+    }));
+  },
 };

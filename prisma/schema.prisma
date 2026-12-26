@@ -97,6 +97,21 @@ enum CourseLevel {
   @@map("course_level")
 }
 
+enum GroupKind {
+  DEPARTMENT
+  TEAM
+  CLASS
+
+  @@map("group_kind")
+}
+
+enum AnnouncementAudience {
+  ALL
+  TARGETED
+
+  @@map("announcement_audience")
+}
+
 model User {
   id           String     @id @default(uuid(7)) @db.Uuid
   email        String     @unique
@@ -117,6 +132,7 @@ model User {
   memberships         Membership[]
   createdCourses      Course[]
   uploadedAttachments Attachment[]
+  announcements Announcement[]
 
   emailVerifiedAt DateTime?    @map("email_verified_at")
   emailTokens     EmailToken[]
@@ -169,6 +185,8 @@ model Organization {
   logoKey     String? @map("logo_key")
   settings    Json    @default("{}")
   categories Category[]
+  groups        Group[]
+  announcements Announcement[]
   
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -198,6 +216,8 @@ model Membership {
   lessonBookmarks LessonBookmark[]
   lessonNotes     LessonNote[]
   weeklyGoal WeeklyGoal?
+  groupMemberships  GroupMember[]
+  announcementReads AnnouncementRead[]
 
   @@unique([orgId, userId])
   @@index([userId])
@@ -305,6 +325,7 @@ model Course {
 
   sections    Section[]
   enrollments Enrollment[]
+  announcementTargets AnnouncementCourse[]
 
   @@unique([orgId, slug])
   @@unique([id, orgId])
@@ -688,4 +709,104 @@ model CourseGoal {
   @@id([courseId, userId])
   @@index([dueDate])
   @@map("course_goals")
+}
+
+
+model Group {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  orgId       String    @map("org_id") @db.Uuid
+  name        String
+  slug        String
+  kind        GroupKind @default(TEAM)
+  description String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  org                 Organization        @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  members             GroupMember[]
+  announcementTargets AnnouncementGroup[]
+
+  @@unique([id, orgId])
+  @@unique([orgId, slug])
+  @@map("groups")
+}
+
+model GroupMember {
+  orgId    String   @map("org_id") @db.Uuid
+  groupId  String   @map("group_id") @db.Uuid
+  userId   String   @map("user_id") @db.Uuid
+  joinedAt DateTime @default(now()) @map("joined_at")
+
+  group      Group      @relation(fields: [groupId, orgId], references: [id, orgId], onDelete: Cascade)
+  membership Membership @relation(fields: [orgId, userId], references: [orgId, userId], onDelete: Cascade)
+
+  @@id([groupId, userId])
+  @@index([userId])
+  @@map("group_members")
+}
+
+
+model Announcement {
+  id          String               @id @default(uuid(7)) @db.Uuid
+  orgId       String               @map("org_id") @db.Uuid
+  authorId    String?              @map("author_id") @db.Uuid
+  title       String
+  body        String
+  audience    AnnouncementAudience @default(ALL)
+  urgent      Boolean              @default(false)
+  pinned      Boolean              @default(false)
+  publishedAt DateTime?            @map("published_at")
+  expiresAt   DateTime?            @map("expires_at")
+  createdAt   DateTime             @default(now()) @map("created_at")
+  updatedAt   DateTime             @updatedAt @map("updated_at")
+
+  org     Organization         @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  author  User?                @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  courses AnnouncementCourse[]
+  groups  AnnouncementGroup[]
+  reads   AnnouncementRead[]
+
+  @@unique([id, orgId])
+  @@index([orgId, publishedAt(sort: Desc)])
+  @@map("announcements")
+}
+
+model AnnouncementCourse {
+  orgId          String @map("org_id") @db.Uuid
+  announcementId String @map("announcement_id") @db.Uuid
+  courseId       String @map("course_id") @db.Uuid
+
+  announcement Announcement @relation(fields: [announcementId, orgId], references: [id, orgId], onDelete: Cascade)
+  course       Course       @relation(fields: [courseId, orgId], references: [id, orgId], onDelete: Cascade)
+
+  @@id([announcementId, courseId])
+  @@index([courseId])
+  @@map("announcement_courses")
+}
+
+model AnnouncementGroup {
+  orgId          String @map("org_id") @db.Uuid
+  announcementId String @map("announcement_id") @db.Uuid
+  groupId        String @map("group_id") @db.Uuid
+
+  announcement Announcement @relation(fields: [announcementId, orgId], references: [id, orgId], onDelete: Cascade)
+  group        Group        @relation(fields: [groupId, orgId], references: [id, orgId], onDelete: Cascade)
+
+  @@id([announcementId, groupId])
+  @@index([groupId])
+  @@map("announcement_groups")
+}
+
+model AnnouncementRead {
+  orgId          String   @map("org_id") @db.Uuid
+  announcementId String   @map("announcement_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  readAt         DateTime @default(now()) @map("read_at")
+
+  announcement Announcement @relation(fields: [announcementId, orgId], references: [id, orgId], onDelete: Cascade)
+  membership   Membership   @relation(fields: [orgId, userId], references: [orgId, userId], onDelete: Cascade)
+
+  @@id([announcementId, userId])
+  @@index([userId])
+  @@map("announcement_reads")
 }

@@ -42,6 +42,18 @@ export const NOTIFICATION_TYPES = {
     defaults: { inApp: true, email: true },
     mandatory: false,
   },
+  'announcement.new': {
+    category: 'Announcements',
+    label: 'New announcements',
+    defaults: { inApp: true, email: false },
+    mandatory: false,
+  },
+  'announcement.urgent': {
+    category: 'Announcements',
+    label: 'Urgent announcements',
+    defaults: { inApp: true, email: true },
+    mandatory: false,
+  },
 } as const satisfies Record<string, TypeDefinition>;
 
 export type NotificationType = keyof typeof NOTIFICATION_TYPES;
