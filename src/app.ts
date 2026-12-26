@@ -30,6 +30,7 @@ import { courseCatalogRoutes } from './modules/catalog/course-catalog.routes.js'
 import { memberDiscoveryRoutes } from './modules/discovery/discovery.member.routes.js';
 import { publicDiscoveryRoutes } from './modules/discovery/discovery.public.routes.js';
 import { learningRoutes } from './modules/learning/learning.routes.js';
+import { goalRoutes } from './modules/learning/goals.routes.js';
 
 export async function buildApp() {
   const app = Fastify({
@@ -93,6 +94,7 @@ export async function buildApp() {
   await app.register(memberDiscoveryRoutes, { prefix: '/api/v1/orgs/:orgId' });
   await app.register(publicDiscoveryRoutes, { prefix: '/api/v1/public/orgs/:orgSlug' });
   await app.register(learningRoutes, { prefix: '/api/v1/orgs/:orgId' });
+  await app.register(goalRoutes, { prefix: '/api/v1/orgs/:orgId' });
 
   return app;
 }

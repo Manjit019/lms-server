@@ -36,6 +36,12 @@ export const NOTIFICATION_TYPES = {
     defaults: { inApp: true, email: true },
     mandatory: true,
   },
+  'goal.course_due': {
+    category: 'Goals',
+    label: 'A course goal is almost due',
+    defaults: { inApp: true, email: true },
+    mandatory: false,
+  },
 } as const satisfies Record<string, TypeDefinition>;
 
 export type NotificationType = keyof typeof NOTIFICATION_TYPES;

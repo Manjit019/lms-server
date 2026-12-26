@@ -3,8 +3,9 @@ import { withTenant, type Db } from '../../shared/db/tenant.js';
 import { NotFoundError } from '../../shared/errors/app-error.js';
 import { requireVisibleCourse } from '../courses/courses.access.js';
 import { curriculumRepository } from '../curriculum/curriculum.repository.js';
-import { computeStreak, localDay, weekStart } from './learning.days.js';
+import { computeStreak, localDay } from './learning.days.js';
 import { outlineLessons } from './learning.outline.js';
+import { weeklyProgress } from './learning.weekly.js';
 
 type Ctx = { orgId: string; role: OrgRole; userId: string };
 
@@ -354,8 +355,6 @@ export function createActivityService(prisma: PrismaClient) {
           select: { timezone: true },
         });
         const timezone = user?.timezone ?? 'UTC';
-        const today = localDay(timezone);
-        const startOfWeek = weekStart(today);
 
         const days = await activeDays(
           db,
@@ -363,23 +362,8 @@ export function createActivityService(prisma: PrismaClient) {
           timezone,
           new Date(Date.now() - 400 * DAY_MS),
         );
-        const streak = computeStreak(days, today);
-
-        const secondsByDay = new Map(
-          (
-            await db.learningDay.findMany({
-              where: { userId: ctx.userId, day: { gte: new Date(`${startOfWeek}T00:00:00Z`) } },
-            })
-          ).map((d) => [d.day.toISOString().slice(0, 10), d.activeSeconds]),
-        );
-        const weekSeconds = [...secondsByDay.values()].reduce((sum, s) => sum + s, 0);
-
-        const recent = await db.lessonProgress.findMany({
-          where: { userId: ctx.userId, completedAt: { gte: new Date(Date.now() - 8 * DAY_MS) } },
-          select: { completedAt: true },
-        });
-        const completedDays = recent.map((r) => localDay(timezone, r.completedAt));
-
+        const streak = computeStreak(days, localDay(timezone));
+        const week = await weeklyProgress(db, ctx.userId, timezone);
         const totalSeconds = await db.learningDay.aggregate({
           where: { userId: ctx.userId },
           _sum: { activeSeconds: true },
@@ -388,14 +372,8 @@ export function createActivityService(prisma: PrismaClient) {
         return {
           timezone,
           streak,
-          today: {
-            minutes: Math.floor((secondsByDay.get(today) ?? 0) / 60),
-            lessons: completedDays.filter((d) => d === today).length,
-          },
-          thisWeek: {
-            minutes: Math.floor(weekSeconds / 60),
-            lessons: completedDays.filter((d) => d >= startOfWeek).length,
-          },
+          today: week.todayProgress,
+          thisWeek: week.thisWeek,
           totals: {
             minutes: Math.floor((totalSeconds._sum.activeSeconds ?? 0) / 60),
             lessonsCompleted: await db.lessonProgress.count({ where: { userId: ctx.userId } }),

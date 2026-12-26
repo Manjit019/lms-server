@@ -115,4 +115,32 @@ export const EVENT_HANDLERS: Record<string, Handler> = {
       },
     ];
   },
+
+  'goal.course_reminder': async (db, event) => {
+    const p = payloadOf<'goal.course_reminder'>(event);
+    const course = await db.course.findUnique({
+      where: { id: p.courseId },
+      select: { title: true },
+    });
+    if (!course) return [];
+
+    const total = await db.lesson.count({ where: { courseId: p.courseId } });
+    const done = await db.lessonProgress.count({
+      where: { courseId: p.courseId, userId: p.userId },
+    });
+    const remaining = total - done;
+    if (remaining <= 0) return [];
+
+    return [
+      {
+        userId: p.userId,
+        type: 'goal.course_due',
+        title: `Your goal for "${course.title}" is due ${p.dueDate}`,
+        body: `${remaining} lesson${remaining === 1 ? '' : 's'} to go. You can still make it!`,
+        link: coursePath(event.orgId, p.courseId),
+        orgId: event.orgId,
+        dedupeKey: dedupe(event, 'goal.course_due', p.userId),
+      },
+    ];
+  },
 };

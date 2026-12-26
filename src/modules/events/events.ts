@@ -20,6 +20,7 @@ export type EventMap = {
   };
   'account.password_changed': { userId: string };
   'account.email_changed': { userId: string; oldEmail: string; newEmail: string };
+  'goal.course_reminder': { courseId: string; userId: string; dueDate: string };
 };
 
 type EventDb = Pick<PrismaClient, 'domainEvent'>;

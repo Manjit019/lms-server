@@ -197,6 +197,7 @@ model Membership {
   courseBookmarks CourseBookmark[]
   lessonBookmarks LessonBookmark[]
   lessonNotes     LessonNote[]
+  weeklyGoal WeeklyGoal?
 
   @@unique([orgId, userId])
   @@index([userId])
@@ -290,8 +291,9 @@ model Course {
   ratingSum   Int       @default(0) @map("rating_sum")
   featuredAt  DateTime? @map("featured_at")
 
-  reviews CourseReview[]
+  reviews     CourseReview[]
   bookmarks   CourseBookmark[]
+  goals       CourseGoal[]
 
   publishedAt DateTime?    @map("published_at")
   createdById String?      @map("created_by_id") @db.Uuid
@@ -493,6 +495,7 @@ model Enrollment {
   progress     LessonProgress[]
   quizAttempts QuizAttempt[]
   lessonActivity  LessonActivity[]
+  goals           CourseGoal[]
 
   @@unique([orgId, courseId, userId])
   @@index([courseId, status])
@@ -654,4 +657,35 @@ model NotificationPreference {
 
   @@unique([userId, type])
   @@map("notification_preferences")
+}
+
+model WeeklyGoal {
+  orgId         String   @map("org_id") @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  minutesTarget Int?     @map("minutes_target")
+  lessonsTarget Int?     @map("lessons_target")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  membership Membership @relation(fields: [orgId, userId], references: [orgId, userId], onDelete: Cascade)
+
+  @@id([orgId, userId])
+  @@map("weekly_goals")
+}
+
+model CourseGoal {
+  orgId           String    @map("org_id") @db.Uuid
+  courseId        String    @map("course_id") @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  dueDate         DateTime  @map("due_date") @db.Date
+  startDay        DateTime  @map("start_day") @db.Date
+  baselinePercent Int       @default(0) @map("baseline_percent")
+  remindedAt      DateTime? @map("reminded_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  course     Course     @relation(fields: [courseId, orgId], references: [id, orgId], onDelete: Cascade)
+  enrollment Enrollment @relation(fields: [orgId, courseId, userId], references: [orgId, courseId, userId], onDelete: Cascade)
+
+  @@id([courseId, userId])
+  @@index([dueDate])
+  @@map("course_goals")
 }
