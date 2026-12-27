@@ -304,4 +304,49 @@ export const EVENT_HANDLERS: Record<string, Handler> = {
         dedupeKey: dedupe(event, 'discussion.report', userId),
       }));
   },
+  // Only the first unread message of a conversation notifies:
+  'message.sent': async (db, event) => {
+    const p = payloadOf<'message.sent'>(event);
+    if (!p.firstUnread) return [];
+
+    const message = await db.message.findUnique({
+      where: { id: p.messageId },
+      include: { sender: { select: { name: true } } },
+    });
+    if (!message || message.deletedAt) return [];
+
+    return [
+      {
+        userId: p.recipientId,
+        type: 'message.new' as const,
+        title: `${message.sender?.name ?? 'Someone'} sent you a message`,
+        body: message.body.replace(/\s+/g, ' ').trim().slice(0, 100),
+        link: `/orgs/${event.orgId}/messages/${p.conversationId}`,
+        orgId: event.orgId,
+        dedupeKey: dedupe(event, 'message.new', p.recipientId),
+      },
+    ];
+  },
+
+  'message.reported': async (db, event) => {
+    const p = payloadOf<'message.reported'>(event);
+    const report = await db.messageReport.findUnique({ where: { id: p.reportId } });
+    if (!report) return [];
+
+    const admins = await db.membership.findMany({
+      where: { orgId: report.orgId, role: { in: ['ADMIN', 'OWNER'] } },
+      select: { userId: true },
+    });
+    return admins
+      .filter(({ userId }) => userId !== event.actorId)
+      .map(({ userId }) => ({
+        userId,
+        type: 'message.report' as const,
+        title: 'A direct message was reported',
+        body: 'Open the message reports to review it.',
+        link: `/orgs/${event.orgId}/moderation/messages`,
+        orgId: event.orgId,
+        dedupeKey: dedupe(event, 'message.report', userId),
+      }));
+  },
 };

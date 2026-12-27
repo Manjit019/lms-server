@@ -45,6 +45,15 @@ export const SECTIONS = {
     })
     .partial()
     .strict(),
+
+  messaging: z
+    .object({
+      enabled: z.boolean(),
+      // Lets learners start conversations with each other
+      learnerToLearner: z.boolean(),
+    })
+    .partial()
+    .strict(),
 };
 
 type Sections = typeof SECTIONS;
@@ -58,6 +67,7 @@ export const DEFAULTS: OrgSettings = {
   contact: { supportEmail: null, website: null },
   enrollment: { selfEnrollment: true, requireVerifiedEmail: false },
   catalog: { publicCatalog: false, reviewsEnabled: true },
+  messaging: { enabled: true, learnerToLearner: false },
 };
 
 export const setSchema = z.object(SECTIONS).partial().strict();

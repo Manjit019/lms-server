@@ -55,10 +55,10 @@ export async function handleNotificationStream({
   };
 
   const client: StreamClient = {
-    send: ({ id, data }) => {
+    send: ({ id, event, data }) => {
       if (closed || res.destroyed || !res.writable) return;
 
-      res.write(`id: ${id}\nevent: notification\ndata: ${data}\n\n`);
+      res.write(`${id ? `id: ${id}\n` : ''}event: ${event}\ndata: ${data}\n\n`);
     },
 
     close: () => {
@@ -109,6 +109,7 @@ export async function handleNotificationStream({
 
         client.send({
           id: notification.id,
+          event: 'notification',
           data: JSON.stringify(toNotificationView(notification)),
         });
       }

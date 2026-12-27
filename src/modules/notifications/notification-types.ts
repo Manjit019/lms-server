@@ -78,6 +78,18 @@ export const NOTIFICATION_TYPES = {
     defaults: { inApp: true, email: false },
     mandatory: false,
   },
+  'message.new': {
+    category: 'Messages',
+    label: 'You receive a direct message',
+    defaults: { inApp: true, email: false },
+    mandatory: false,
+  },
+  'message.report': {
+    category: 'Messages',
+    label: 'A direct message is reported (administrators)',
+    defaults: { inApp: true, email: false },
+    mandatory: false,
+  },
 } as const satisfies Record<string, TypeDefinition>;
 
 export type NotificationType = keyof typeof NOTIFICATION_TYPES;

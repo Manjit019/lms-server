@@ -167,6 +167,7 @@ model User {
   announcements Announcement[]
   threads Thread[] @relation("ThreadAuthor")
   posts   Post[]   @relation("PostAuthor")
+  messagesSent Message[] @relation("MessageSender")
 
   emailVerifiedAt DateTime?    @map("email_verified_at")
   emailTokens     EmailToken[]
@@ -221,6 +222,7 @@ model Organization {
   categories Category[]
   groups        Group[]
   announcements Announcement[]
+  conversations Conversation[]
   
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -254,6 +256,11 @@ model Membership {
   announcementReads AnnouncementRead[]
   postReactions PostReaction[]
   reports       ContentReport[]
+  messagingRestricted      Boolean                   @default(false) @map("messaging_restricted")
+  conversationParticipants ConversationParticipant[]
+  blocksMade               UserBlock[]               @relation("BlockerSide")
+  blocksReceived           UserBlock[]               @relation("BlockedSide")
+  messageReports           MessageReport[]
 
   @@unique([orgId, userId])
   @@index([userId])
@@ -952,4 +959,93 @@ model ContentReport {
   @@unique([postId, reporterId])
   @@index([orgId, status, id])
   @@map("content_reports")
+}
+
+model Conversation {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  orgId         String   @map("org_id") @db.Uuid
+  pairKey       String   @map("pair_key") // "<lower user id>:<higher user id>", one conversation per pair
+  lastMessageId String?  @map("last_message_id") @db.Uuid
+  lastMessageAt DateTime @default(now()) @map("last_message_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  org          Organization              @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  participants ConversationParticipant[]
+  messages     Message[]
+
+  @@unique([id, orgId])
+  @@unique([orgId, pairKey])
+  @@index([orgId, lastMessageAt(sort: Desc)])
+  @@map("conversations")
+}
+
+model ConversationParticipant {
+  orgId          String   @map("org_id") @db.Uuid
+  conversationId String   @map("conversation_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  lastReadAt     DateTime @default(now()) @map("last_read_at")
+  unreadCount    Int      @default(0) @map("unread_count")
+
+  conversation Conversation @relation(fields: [conversationId, orgId], references: [id, orgId], onDelete: Cascade)
+  membership   Membership   @relation(fields: [orgId, userId], references: [orgId, userId], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+  @@index([userId])
+  @@map("conversation_participants")
+}
+
+model Message {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  orgId          String    @map("org_id") @db.Uuid
+  conversationId String    @map("conversation_id") @db.Uuid
+  senderId       String?   @map("sender_id") @db.Uuid
+  body           String
+  clientId       String?   @map("client_id") // chosen by the sender's app: makes retries idempotent
+  deletedAt      DateTime? @map("deleted_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  conversation Conversation    @relation(fields: [conversationId, orgId], references: [id, orgId], onDelete: Cascade)
+  sender       User?           @relation("MessageSender", fields: [senderId], references: [id], onDelete: SetNull)
+  reports      MessageReport[]
+
+  @@unique([id, orgId])
+  @@unique([conversationId, senderId, clientId])
+  @@index([conversationId, id])
+  @@map("messages")
+}
+
+model UserBlock {
+  orgId     String   @map("org_id") @db.Uuid
+  blockerId String   @map("blocker_id") @db.Uuid
+  blockedId String   @map("blocked_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  blocker Membership @relation("BlockerSide", fields: [orgId, blockerId], references: [orgId, userId], onDelete: Cascade)
+  blocked Membership @relation("BlockedSide", fields: [orgId, blockedId], references: [orgId, userId], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("user_blocks")
+}
+
+model MessageReport {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  orgId        String       @map("org_id") @db.Uuid
+  messageId    String       @map("message_id") @db.Uuid
+  reporterId   String       @map("reporter_id") @db.Uuid
+  reason       ReportReason
+  details      String?
+  context      Json // snapshot of the reported message and the ones before it
+  status       ReportStatus @default(OPEN)
+  resolution   String?
+  resolvedById String?      @map("resolved_by_id") @db.Uuid
+  resolvedAt   DateTime?    @map("resolved_at")
+  createdAt    DateTime     @default(now()) @map("created_at")
+
+  message  Message    @relation(fields: [messageId, orgId], references: [id, orgId], onDelete: Cascade)
+  reporter Membership @relation(fields: [orgId, reporterId], references: [orgId, userId], onDelete: Cascade)
+
+  @@unique([messageId, reporterId])
+  @@index([orgId, status, id])
+  @@map("message_reports")
 }

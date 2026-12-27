@@ -38,6 +38,14 @@ export type EventMap = {
     mentionedUserIds: string[];
   };
   'post.reported': { postId: string; courseId: string; reportId: string };
+
+  'message.sent': {
+    conversationId: string;
+    messageId: string;
+    recipientId: string;
+    firstUnread: boolean;
+  };
+  'message.reported': { reportId: string };
 };
 
 type EventDb = Pick<PrismaClient, 'domainEvent'>;
