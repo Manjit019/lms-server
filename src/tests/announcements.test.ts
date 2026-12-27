@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { dispatchPendingEvents } from '../jobs/handlers/dispatch-events.js';
 import { api, registerUser, waitFor, type App } from './helpers.js';
+import { withTenant } from '../shared/db/tenant.js';
 
 type Feed = {
   pinned: { id: string }[];
@@ -297,13 +298,13 @@ describe('groups and announcements', () => {
     // A published announcement can't be re-addressed
     expect((await edit(token.i, { courseIds: [course1], groupIds: [] })).statusCode).toBe(400);
 
-    // Expired announcements drop out of everybody's feed
-    await app.prisma.announcement.updateMany({
-      where: { id: pinned.id },
-      data: { expiresAt: new Date(Date.now() - 1000) },
-    });
-    // (the tenant policy hides rows without a tenant context, so go through the API instead)
-    expect(feedIds(await feed(token.n))).toContain(pinned.id);
+    await withTenant(app.prisma, orgId, (db) =>
+      db.announcement.update({
+        where: { id: pinned.id },
+        data: { expiresAt: new Date(Date.now() - 1000) },
+      }),
+    );
+    expect(feedIds(await feed(token.n))).not.toContain(pinned.id);
 
     expect(
       (await api(app, 'DELETE', `${org()}/announcements/${pinned.id}`, token.j)).statusCode,

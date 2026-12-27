@@ -11,7 +11,8 @@ export type Permission =
   | 'courses:delete'
   | 'enrollments:read'
   | 'enrollments:manage'
-  | 'announcements:write';
+  | 'announcements:write'
+  | 'discussions:moderate';
 
 export const roleRank: Record<OrgRole, number> = {
   LEARNER: 1,
@@ -29,6 +30,7 @@ const rolePermissions: Record<OrgRole, readonly Permission[]> = {
     'courses:write',
     'enrollments:read',
     'announcements:write',
+    'discussions:moderate',
   ],
   ADMIN: [
     'org:read',
@@ -42,6 +44,7 @@ const rolePermissions: Record<OrgRole, readonly Permission[]> = {
     'enrollments:read',
     'enrollments:manage',
     'announcements:write',
+    'discussions:moderate',
   ],
   OWNER: [
     'org:read',
@@ -55,6 +58,7 @@ const rolePermissions: Record<OrgRole, readonly Permission[]> = {
     'enrollments:read',
     'enrollments:manage',
     'announcements:write',
+    'discussions:moderate',
   ],
 };
 export const hasPermission = (role: OrgRole, permission: Permission) =>

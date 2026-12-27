@@ -22,6 +22,22 @@ export type EventMap = {
   'account.email_changed': { userId: string; oldEmail: string; newEmail: string };
   'goal.course_reminder': { courseId: string; userId: string; dueDate: string };
   'announcement.published': { announcementId: string; urgent: boolean };
+
+  'post.created': {
+    postId: string;
+    threadId: string;
+    courseId: string;
+    isOpening: boolean;
+    repliedToUserId: string | null;
+    mentionedUserIds: string[];
+  };
+  'post.mentions_added': {
+    postId: string;
+    threadId: string;
+    courseId: string;
+    mentionedUserIds: string[];
+  };
+  'post.reported': { postId: string; courseId: string; reportId: string };
 };
 
 type EventDb = Pick<PrismaClient, 'domainEvent'>;

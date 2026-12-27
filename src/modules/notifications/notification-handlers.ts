@@ -29,6 +29,34 @@ const dedupe = (event: EventRow, type: NotificationType, userId: string) =>
   `${event.id}:${type}:${userId}`;
 const coursePath = (orgId: string | null, courseId: string) => `/orgs/${orgId}/courses/${courseId}`;
 
+const discussionLink = (orgId: string | null, courseId: string, threadId: string, postId: string) =>
+  `/orgs/${orgId}/courses/${courseId}/discussions/${threadId}#post-${postId}`;
+
+const REASON_TEXT: Record<string, string> = {
+  SPAM: 'spam',
+  HARASSMENT: 'harassment',
+  INAPPROPRIATE: 'inappropriate content',
+  OFF_TOPIC: 'off topic',
+  OTHER: 'another reason',
+};
+
+async function postContext(db: Db, postId: string) {
+  const post = await db.post.findUnique({
+    where: { id: postId },
+    include: {
+      author: { select: { name: true } },
+      thread: { select: { title: true, kind: true } },
+    },
+  });
+  if (!post || post.deletedAt || post.status === 'HIDDEN') return null;
+  return {
+    who: post.author?.name ?? 'Someone',
+    where: post.thread.kind === 'LESSON' ? 'a lesson discussion' : `"${post.thread.title}"`,
+    snippet: post.body.replace(/\s+/g, ' ').trim().slice(0, 160),
+    threadTitle: post.thread.title,
+  };
+}
+
 export const EVENT_HANDLERS: Record<string, Handler> = {
   'enrollment.created': async (db, event) => {
     const p = payloadOf<'enrollment.created'>(event);
@@ -191,5 +219,89 @@ export const EVENT_HANDLERS: Record<string, Handler> = {
       emailStatus: p.urgent ? 'PENDING' : 'NONE',
       dedupeKey: dedupe(event, type, userId),
     }));
+  },
+
+  'post.created': async (db, event) => {
+    const p = payloadOf<'post.created'>(event);
+    const context = await postContext(db, p.postId);
+    if (!context) return [];
+    const link = discussionLink(event.orgId, p.courseId, p.threadId, p.postId);
+
+    const byUser = new Map<string, Intent>();
+    const add = (userId: string, type: NotificationType, title: string) => {
+      if (userId === event.actorId || byUser.has(userId)) return;
+      byUser.set(userId, {
+        userId,
+        type,
+        title,
+        body: context.snippet,
+        link,
+        orgId: event.orgId,
+        dedupeKey: dedupe(event, type, userId),
+      });
+    };
+
+    for (const userId of p.mentionedUserIds) {
+      add(userId, 'discussion.mention', `${context.who} mentioned you in ${context.where}`);
+    }
+    if (p.repliedToUserId) {
+      add(
+        p.repliedToUserId,
+        'discussion.reply',
+        `${context.who} replied to you in ${context.where}`,
+      );
+    }
+    if (p.isOpening && context.threadTitle) {
+      const instructors = await db.courseInstructor.findMany({
+        where: { courseId: p.courseId },
+        select: { userId: true },
+      });
+      for (const { userId } of instructors) {
+        add(
+          userId,
+          'discussion.new_thread',
+          `${context.who} started a discussion: ${context.threadTitle}`,
+        );
+      }
+    }
+    return [...byUser.values()];
+  },
+
+  'post.mentions_added': async (db, event) => {
+    const p = payloadOf<'post.mentions_added'>(event);
+    const context = await postContext(db, p.postId);
+    if (!context) return [];
+    return p.mentionedUserIds
+      .filter((userId) => userId !== event.actorId)
+      .map((userId) => ({
+        userId,
+        type: 'discussion.mention' as const,
+        title: `${context.who} mentioned you in ${context.where}`,
+        body: context.snippet,
+        link: discussionLink(event.orgId, p.courseId, p.threadId, p.postId),
+        orgId: event.orgId,
+        dedupeKey: dedupe(event, 'discussion.mention', userId),
+      }));
+  },
+
+  'post.reported': async (db, event) => {
+    const p = payloadOf<'post.reported'>(event);
+    const report = await db.contentReport.findUnique({ where: { id: p.reportId } });
+    if (!report) return [];
+    const instructors = await db.courseInstructor.findMany({
+      where: { courseId: p.courseId },
+      select: { userId: true },
+    });
+    return instructors
+      .filter(({ userId }) => userId !== event.actorId)
+      .map(({ userId }) => ({
+        userId,
+        type: 'discussion.report' as const,
+        title: 'A post was reported',
+        body: `Reason: ${REASON_TEXT[report.reason] ?? 'unspecified'}. Open the moderation queue to review it.`,
+        link: `/orgs/${event.orgId}/courses/${p.courseId}/moderation`,
+        orgId: event.orgId,
+        dedupeKey: dedupe(event, 'discussion.report', userId),
+      }));
   },
 };

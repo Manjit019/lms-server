@@ -54,6 +54,30 @@ export const NOTIFICATION_TYPES = {
     defaults: { inApp: true, email: true },
     mandatory: false,
   },
+  'discussion.reply': {
+    category: 'Discussions',
+    label: 'Someone replies to your post',
+    defaults: { inApp: true, email: false },
+    mandatory: false,
+  },
+  'discussion.mention': {
+    category: 'Discussions',
+    label: 'Someone mentions you',
+    defaults: { inApp: true, email: false },
+    mandatory: false,
+  },
+  'discussion.new_thread': {
+    category: 'Discussions',
+    label: 'A discussion starts in a course you teach',
+    defaults: { inApp: true, email: false },
+    mandatory: false,
+  },
+  'discussion.report': {
+    category: 'Discussions',
+    label: 'A post is reported in a course you moderate',
+    defaults: { inApp: true, email: false },
+    mandatory: false,
+  },
 } as const satisfies Record<string, TypeDefinition>;
 
 export type NotificationType = keyof typeof NOTIFICATION_TYPES;
