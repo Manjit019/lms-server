@@ -23,6 +23,7 @@ function fakeStorage(objects: { key: string; lastModified: Date }[] = []) {
     },
     list: async () => ({ objects, nextToken: undefined }),
     ping: async () => {},
+    read: async () => Buffer.alloc(0),
   };
   return { storage, deleted };
 }

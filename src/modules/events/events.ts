@@ -46,6 +46,8 @@ export type EventMap = {
     firstUnread: boolean;
   };
   'message.reported': { reportId: string };
+  'certificate.issued': { certificateId: string };
+  'certificate.revoked': { certificateId: string };
 };
 
 type EventDb = Pick<PrismaClient, 'domainEvent'>;

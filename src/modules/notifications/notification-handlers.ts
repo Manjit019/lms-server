@@ -349,4 +349,40 @@ export const EVENT_HANDLERS: Record<string, Handler> = {
         dedupeKey: dedupe(event, 'message.report', userId),
       }));
   },
+
+  'certificate.issued': async (db, event) => {
+    const p = payloadOf<'certificate.issued'>(event);
+    const certificate = await db.certificate.findUnique({ where: { id: p.certificateId } });
+    if (!certificate?.userId) return [];
+    const snapshot = certificate.snapshot as { courseTitle?: string };
+    return [
+      {
+        userId: certificate.userId,
+        type: 'certificate.issued' as const,
+        title: `Your certificate for "${snapshot.courseTitle ?? 'your course'}" is ready`,
+        body: 'Download it, or share its verification link with anyone who needs proof.',
+        link: `/orgs/${event.orgId}/certificates/${certificate.id}`,
+        orgId: event.orgId,
+        dedupeKey: dedupe(event, 'certificate.issued', certificate.userId),
+      },
+    ];
+  },
+
+  'certificate.revoked': async (db, event) => {
+    const p = payloadOf<'certificate.revoked'>(event);
+    const certificate = await db.certificate.findUnique({ where: { id: p.certificateId } });
+    if (!certificate?.userId) return [];
+    const snapshot = certificate.snapshot as { courseTitle?: string };
+    return [
+      {
+        userId: certificate.userId,
+        type: 'certificate.revoked' as const,
+        title: `Your certificate for "${snapshot.courseTitle ?? 'your course'}" was revoked`,
+        body: 'Contact your instructor or administrator if you have questions.',
+        link: `/orgs/${event.orgId}/certificates/${certificate.id}`,
+        orgId: event.orgId,
+        dedupeKey: dedupe(event, 'certificate.revoked', certificate.userId),
+      },
+    ];
+  },
 };

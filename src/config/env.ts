@@ -52,6 +52,7 @@ const schema = z.object({
 
   JOBS_ENABLED: flag('true'),
   ORPHAN_SWEEP_DRY_RUN: flag('false'),
+  CERTIFICATE_FONT_PATH: z.string().optional(),
 });
 
 export const env = schema.parse(process.env);

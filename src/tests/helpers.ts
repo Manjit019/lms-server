@@ -79,6 +79,7 @@ export function fakeStorage(): StorageService {
     delete: async () => {},
     list: async () => ({ objects: [], nextToken: undefined }),
     ping: async () => {},
+    read: async () => Buffer.alloc(0),
   };
 }
 

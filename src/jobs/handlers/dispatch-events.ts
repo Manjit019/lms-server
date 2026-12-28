@@ -9,6 +9,7 @@ import { definitionOf } from '../../modules/notifications/notification-types.js'
 import { toNotificationView } from '../../modules/notifications/notification-view.js';
 import type { Db } from '../../shared/db/tenant.js';
 import type { JobLogger } from '../context.js';
+import { PROJECTORS } from '../../modules/events/projectors.js';
 
 export type DispatchDeps = { prisma: PrismaClient; redis: Redis; log: JobLogger };
 
@@ -93,6 +94,9 @@ export async function dispatchPendingEvents(deps: DispatchDeps, opts: { batchSiz
         try {
           await tx.$queryRaw`SELECT set_config('app.current_org', ${event.orgId ?? ''}, true)`;
           const intents = (await EVENT_HANDLERS[event.type]?.(tx, event)) ?? [];
+
+          for (const projector of PROJECTORS[event.type] ?? []) await projector(tx, event);
+
           created.push(...(await createNotifications(tx, intents)));
           await tx.$executeRaw`RELEASE SAVEPOINT event_handler`;
           await tx.domainEvent.update({

@@ -24,6 +24,7 @@ export type StorageService = {
     nextToken?: string;
   }>;
   ping(): Promise<void>;
+  read(key: string): Promise<Buffer>;
 };
 
 type S3Config = {
@@ -91,6 +92,11 @@ export function createS3Storage(cfg: S3Config): StorageService {
 
     async delete(key) {
       await client.send(new DeleteObjectCommand({ Bucket: cfg.bucket, Key: key }));
+    },
+
+    async read(key) {
+      const res = await client.send(new GetObjectCommand({ Bucket: cfg.bucket, Key: key }));
+      return Buffer.from((await res.Body?.transformToByteArray()) ?? []);
     },
 
     async list(prefix, opts) {

@@ -144,6 +144,14 @@ enum ReportStatus {
   @@map("report_status")
 }
 
+enum CertificateStatus {
+  ISSUED
+  REVOKED
+
+  @@map("certificate_status")
+}
+
+
 model User {
   id           String     @id @default(uuid(7)) @db.Uuid
   email        String     @unique
@@ -174,6 +182,7 @@ model User {
 
   notifications           Notification[]
   notificationPreferences NotificationPreference[]
+  certificates Certificate[] @relation("CertificateHolder")
 
   @@map("users")
 }
@@ -229,6 +238,9 @@ model Organization {
 
   memberships Membership[]
   courses     Course[]
+  certificateTemplates CertificateTemplate[]
+  certificates         Certificate[]
+  certificateLookups   CertificateLookup[]
 
   @@map("organizations")
 }
@@ -370,6 +382,7 @@ model Course {
   enrollments Enrollment[]
   announcementTargets AnnouncementCourse[]
   threads Thread[]
+  certificateConfigs CourseCertificateConfig[]
 
   @@unique([orgId, slug])
   @@unique([id, orgId])
@@ -1048,4 +1061,78 @@ model MessageReport {
   @@unique([messageId, reporterId])
   @@index([orgId, status, id])
   @@map("message_reports")
+}
+
+
+model CertificateTemplate {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  orgId          String   @map("org_id") @db.Uuid
+  name           String
+  heading        String
+  body           String
+  signatoryName  String?  @map("signatory_name")
+  signatoryTitle String?  @map("signatory_title")
+  accentColor    String?  @map("accent_color")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  org     Organization              @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  configs CourseCertificateConfig[]
+
+  @@unique([id, orgId])
+  @@unique([orgId, name])
+  @@map("certificate_templates")
+}
+
+// Which template a course uses, and whether issuing is automatic
+model CourseCertificateConfig {
+  orgId          String   @map("org_id") @db.Uuid
+  courseId       String   @id @map("course_id") @db.Uuid
+  templateId     String   @map("template_id") @db.Uuid
+  autoIssue      Boolean  @default(true) @map("auto_issue")
+  validForMonths Int?     @map("valid_for_months")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  course   Course              @relation(fields: [courseId, orgId], references: [id, orgId], onDelete: Cascade)
+  template CertificateTemplate @relation(fields: [templateId, orgId], references: [id, orgId], onDelete: Restrict)
+
+  @@map("course_certificate_configs")
+}
+
+model Certificate {
+  id             String            @id @default(uuid(7)) @db.Uuid
+  orgId          String            @map("org_id") @db.Uuid
+  courseId       String            @map("course_id") @db.Uuid
+  userId         String?           @map("user_id") @db.Uuid
+  templateId     String?           @map("template_id") @db.Uuid
+  verificationId String            @unique @map("verification_id")
+  status         CertificateStatus @default(ISSUED)
+  issuedAt       DateTime          @default(now()) @map("issued_at")
+  expiresAt      DateTime?         @map("expires_at")
+  issuedById     String?           @map("issued_by_id") @db.Uuid // empty for automatic issuing
+  revokedAt      DateTime?         @map("revoked_at")
+  revokedById    String?           @map("revoked_by_id") @db.Uuid
+  revokeReason   String?           @map("revoke_reason")
+  snapshot       Json
+  pdfKey         String?           @map("pdf_key")
+  createdAt      DateTime          @default(now()) @map("created_at")
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User?        @relation("CertificateHolder", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([id, orgId])
+  @@index([orgId, courseId, issuedAt(sort: Desc)])
+  @@index([userId])
+  @@map("certificates")
+}
+
+// Public certificate verification lookup.
+model CertificateLookup {
+  verificationId String @id @map("verification_id")
+  orgId          String @map("org_id") @db.Uuid
+  certificateId  String @unique @map("certificate_id") @db.Uuid
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@map("certificate_lookups")
 }

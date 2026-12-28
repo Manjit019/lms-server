@@ -3,9 +3,30 @@ import { withTenant } from '../../shared/db/tenant.js';
 import type { JobContext } from '../context.js';
 
 const KEY_PATTERN =
-  /^orgs\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(attachments|branding|courses)\//;
+  /^orgs\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(attachments|branding|courses|certificates)\//;
+
 const PAGE_SIZE = 500;
 const MAX_PAGES = 200; // bounds one run; the next night continues
+
+// Is this stored file still referenced by a database row?
+async function isReferenced(ctx: JobContext, orgId: string, kind: string, key: string) {
+  if (kind === 'branding') {
+    return ctx.prisma.organization.findFirst({
+      where: { id: orgId, logoKey: key },
+      select: { id: true },
+    });
+  }
+  return withTenant(ctx.prisma, orgId, (db) => {
+    switch (kind) {
+      case 'courses':
+        return db.course.findFirst({ where: { thumbnailKey: key }, select: { id: true } });
+      case 'certificates':
+        return db.certificate.findFirst({ where: { pdfKey: key }, select: { id: true } });
+      default:
+        return db.attachment.findFirst({ where: { storageKey: key }, select: { id: true } });
+    }
+  });
+}
 
 /**
  * Deletes stored files that have no database record (left behind when lessons,
@@ -42,24 +63,7 @@ export async function sweepOrphanFiles(
 
       if (!match || !orgId) continue;
 
-      const kind = match[2];
-
-      const record =
-        kind === 'branding'
-          ? await ctx.prisma.organization.findFirst({
-              where: { id: orgId, logoKey: object.key },
-              select: { id: true },
-            })
-          : kind === 'courses'
-            ? await withTenant(ctx.prisma, orgId, (db) =>
-                db.course.findFirst({ where: { thumbnailKey: object.key }, select: { id: true } }),
-              )
-            : await withTenant(ctx.prisma, orgId, (db) =>
-                db.attachment.findFirst({
-                  where: { storageKey: object.key },
-                  select: { id: true },
-                }),
-              );
+      const record = await isReferenced(ctx, orgId, match[2] ?? '', object.key);
 
       if (record) continue;
 

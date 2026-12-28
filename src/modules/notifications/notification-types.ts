@@ -90,6 +90,18 @@ export const NOTIFICATION_TYPES = {
     defaults: { inApp: true, email: false },
     mandatory: false,
   },
+  'certificate.issued': {
+    category: 'Certificates',
+    label: 'You receive a certificate',
+    defaults: { inApp: true, email: true },
+    mandatory: false,
+  },
+  'certificate.revoked': {
+    category: 'Certificates',
+    label: 'One of your certificates is revoked',
+    defaults: { inApp: true, email: true },
+    mandatory: true,
+  },
 } as const satisfies Record<string, TypeDefinition>;
 
 export type NotificationType = keyof typeof NOTIFICATION_TYPES;
