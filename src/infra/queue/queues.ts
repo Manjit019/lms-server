@@ -5,11 +5,13 @@ import { env } from '../../config/env.js';
 export const QUEUE_NAMES = {
   email: 'email',
   maintenance: 'maintenance',
+  reports: 'reports',
 } as const;
 
 export type VerifyEmailJob = { userId: string };
 export type PasswordResetJob = { email: string };
 export type EmailChangeJob = { userId: string; newEmail: string };
+export type GenerateReportJob = { exportId: string; orgId: string };
 
 export function redisConnection(role: 'producer' | 'worker'): ConnectionOptions {
   const url = new URL(env.REDIS_URL);
@@ -35,6 +37,7 @@ export type Jobs = {
   sendVerifyEmail(userId: string): Promise<void>;
   sendPasswordReset(email: string): Promise<void>;
   sendEmailChange(userId: string, newEmail: string): Promise<void>;
+  generateReport(exportId: string, orgId: string): Promise<void>;
   close(): Promise<void>;
 };
 
@@ -42,6 +45,16 @@ export function createJobs(): Jobs {
   const emailQueue = new Queue(QUEUE_NAMES.email, {
     connection: redisConnection('producer'),
     defaultJobOptions: emailJobOptions,
+  });
+
+  const reportQueue = new Queue(QUEUE_NAMES.reports, {
+    connection: redisConnection('producer'),
+    defaultJobOptions: {
+      attempts: 2,
+      backoff: { type: 'exponential', delay: 15_000 },
+      removeOnComplete: { age: 3600, count: 500 },
+      removeOnFail: { age: 7 * 24 * 3600 },
+    },
   });
 
   return {
@@ -54,7 +67,12 @@ export function createJobs(): Jobs {
     async sendPasswordReset(email) {
       await emailQueue.add('password-reset', { email } satisfies PasswordResetJob);
     },
-    close: () => emailQueue.close(),
+    async generateReport(exportId, orgId) {
+      await reportQueue.add('generate-report', { exportId, orgId } satisfies GenerateReportJob);
+    },
+    close: async () => {
+      await Promise.all([emailQueue.close(), reportQueue.close()]);
+    },
   };
 }
 
@@ -73,6 +91,9 @@ export function createMemoryJobs(): MemoryJobs {
     },
     async sendPasswordReset(email) {
       calls.push({ name: 'password-reset', data: { email } });
+    },
+    async generateReport(exportId, orgId) {
+      calls.push({ name: 'generate-report', data: { exportId, orgId } });
     },
     async close() {},
   };

@@ -5,7 +5,12 @@ import { createS3Storage } from './infra/storage/storage.js';
 import { env } from './config/env.js';
 import { createSmtpMailer } from './infra/mail/mailer.js';
 import { Queue, Worker } from 'bullmq';
-import type { EmailChangeJob, PasswordResetJob, VerifyEmailJob } from './infra/queue/queues.js';
+import type {
+  EmailChangeJob,
+  GenerateReportJob,
+  PasswordResetJob,
+  VerifyEmailJob,
+} from './infra/queue/queues.js';
 import { QUEUE_NAMES, redisConnection } from './infra/queue/queues.js';
 import { sendVerifyEmail } from './jobs/handlers/send-verify-email.js';
 import { sendPasswordReset } from './jobs/handlers/send-password-reset.js';
@@ -19,6 +24,9 @@ import { deliverPendingEmails } from './jobs/handlers/deliver-notification-email
 import { pruneHistory } from './jobs/handlers/prune-history.js';
 import { reconcileRatings } from './jobs/handlers/reconcile-ratings.js';
 import { remindCourseGoals } from './jobs/handlers/remind-course-goals.js';
+import { computeDailyStats } from './jobs/handlers/compute-daily-stats.js';
+import { pruneExports } from './jobs/handlers/prune-exports.js';
+import { generateReport } from './jobs/handlers/generate-report.js';
 
 const log = pino({
   level: env.LOG_LEVEL,
@@ -81,6 +89,12 @@ const emailWorker = new Worker(
   { connection: redisConnection('worker'), concurrency: 5 },
 );
 
+const reportWorker = new Worker(
+  QUEUE_NAMES.reports,
+  async (job) => generateReport(ctx, job.data as GenerateReportJob),
+  { connection: redisConnection('worker'), concurrency: 2 },
+);
+
 const maintenanceWorker = new Worker(
   QUEUE_NAMES.maintenance,
   async (job) => {
@@ -95,6 +109,10 @@ const maintenanceWorker = new Worker(
         return reconcileRatings(ctx);
       case 'remind-course-goals':
         return remindCourseGoals(ctx);
+      case 'compute-daily-stats':
+        return computeDailyStats(ctx);
+      case 'prune-exports':
+        return pruneExports(ctx);
 
       default:
         throw new Error(`Unknown maintenance job: ${job.name}`);
@@ -103,7 +121,7 @@ const maintenanceWorker = new Worker(
   { connection: redisConnection('worker'), concurrency: 1 },
 );
 
-for (const worker of [emailWorker, maintenanceWorker]) {
+for (const worker of [emailWorker, reportWorker, maintenanceWorker]) {
   worker.on('completed', (job) => log.info({ jobId: job.id, name: job.name }, 'Job completed'));
   worker.on('failed', (job, err) =>
     log.error({ jobId: job?.id, name: job?.name, attempt: job?.attemptsMade, err }, 'Job failed'),
@@ -151,6 +169,17 @@ await maintenanceQueue.upsertJobScheduler(
   'remind-course-goals',
   { pattern: '0 7 * * *' },
   { name: 'remind-course-goals', opts: scheduledOptions },
+);
+
+await maintenanceQueue.upsertJobScheduler(
+  'compute-daily-stats',
+  { pattern: '15 2 * * *' },
+  { name: 'compute-daily-stats', opts: scheduledOptions },
+);
+await maintenanceQueue.upsertJobScheduler(
+  'prune-exports',
+  { pattern: '30 4 * * *' },
+  { name: 'prune-exports', opts: scheduledOptions },
 );
 
 log.info('Worker started');

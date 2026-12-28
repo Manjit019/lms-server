@@ -102,6 +102,12 @@ export const NOTIFICATION_TYPES = {
     defaults: { inApp: true, email: true },
     mandatory: true,
   },
+  'export.ready': {
+    category: 'Reports',
+    label: 'A report you requested is ready',
+    defaults: { inApp: true, email: false },
+    mandatory: false,
+  },
 } as const satisfies Record<string, TypeDefinition>;
 
 export type NotificationType = keyof typeof NOTIFICATION_TYPES;

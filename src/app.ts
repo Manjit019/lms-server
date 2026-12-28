@@ -37,6 +37,7 @@ import { discussionRoutes } from './modules/discussions/discussions.routes.js';
 import { messageRoutes } from './modules/messages/messages.routes.js';
 import { certificateRoutes } from './modules/certificates/certificates.routes.js';
 import { publicCertificateRoutes } from './modules/certificates/certificates.public.routes.js';
+import { analyticsRoutes } from './modules/analytics/analytics.routes.js';
 
 export async function buildApp() {
   const app = Fastify({
@@ -110,6 +111,8 @@ export async function buildApp() {
 
   await app.register(certificateRoutes, { prefix: '/api/v1/orgs/:orgId' });
   await app.register(publicCertificateRoutes, { prefix: '/api/v1/public/certificates' });
+
+  await app.register(analyticsRoutes, { prefix: '/api/v1/orgs/:orgId' });
 
   return app;
 }

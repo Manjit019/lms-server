@@ -151,6 +151,15 @@ enum CertificateStatus {
   @@map("certificate_status")
 }
 
+enum ExportStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+
+  @@map("export_status")
+}
+
 
 model User {
   id           String     @id @default(uuid(7)) @db.Uuid
@@ -183,6 +192,7 @@ model User {
   notifications           Notification[]
   notificationPreferences NotificationPreference[]
   certificates Certificate[] @relation("CertificateHolder")
+  reportExports ReportExport[] @relation("ExportRequester")
 
   @@map("users")
 }
@@ -241,6 +251,9 @@ model Organization {
   certificateTemplates CertificateTemplate[]
   certificates         Certificate[]
   certificateLookups   CertificateLookup[]
+
+  orgDailyStats OrgDailyStat[]
+  reportExports ReportExport[]
 
   @@map("organizations")
 }
@@ -383,6 +396,7 @@ model Course {
   announcementTargets AnnouncementCourse[]
   threads Thread[]
   certificateConfigs CourseCertificateConfig[]
+  dailyStats CourseDailyStat[]
 
   @@unique([orgId, slug])
   @@unique([id, orgId])
@@ -1136,3 +1150,65 @@ model CertificateLookup {
 
   @@map("certificate_lookups")
 }
+
+model OrgDailyStat {
+  orgId              String   @map("org_id") @db.Uuid
+  day                DateTime @db.Date
+  enrollments        Int      @default(0)
+  completions        Int      @default(0)
+  lessonsCompleted   Int      @default(0) @map("lessons_completed")
+  quizAttempts       Int      @default(0) @map("quiz_attempts")
+  quizPassed         Int      @default(0) @map("quiz_passed")
+  certificatesIssued Int      @default(0) @map("certificates_issued")
+  activeLearners     Int      @default(0) @map("active_learners")
+  activeSeconds      Int      @default(0) @map("active_seconds")
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@id([orgId, day])
+  @@map("org_daily_stats")
+}
+
+model CourseDailyStat {
+  orgId              String   @map("org_id") @db.Uuid
+  courseId           String   @map("course_id") @db.Uuid
+  day                DateTime @db.Date
+  enrollments        Int      @default(0)
+  completions        Int      @default(0)
+  lessonsCompleted   Int      @default(0) @map("lessons_completed")
+  quizAttempts       Int      @default(0) @map("quiz_attempts")
+  quizPassed         Int      @default(0) @map("quiz_passed")
+  certificatesIssued Int      @default(0) @map("certificates_issued")
+
+  course Course @relation(fields: [courseId, orgId], references: [id, orgId], onDelete: Cascade)
+
+  @@id([courseId, day])
+  @@index([orgId, day])
+  @@map("course_daily_stats")
+}
+
+model ReportExport {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  orgId         String       @map("org_id") @db.Uuid
+  requestedById String?      @map("requested_by_id") @db.Uuid
+  report        String
+  format        String
+  params        Json
+  status        ExportStatus @default(PENDING)
+  fileKey       String?      @map("file_key")
+  fileName      String?      @map("file_name")
+  sizeBytes     Int?         @map("size_bytes")
+  rowCount      Int?         @map("row_count")
+  truncated     Boolean      @default(false)
+  error         String?
+  expiresAt     DateTime?    @map("expires_at")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  completedAt   DateTime?    @map("completed_at")
+
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  requestedBy User?        @relation("ExportRequester", fields: [requestedById], references: [id], onDelete: SetNull)
+
+  @@index([orgId, requestedById, createdAt(sort: Desc)])
+  @@map("report_exports")
+}
+

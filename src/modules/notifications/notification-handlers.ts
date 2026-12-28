@@ -385,4 +385,21 @@ export const EVENT_HANDLERS: Record<string, Handler> = {
       },
     ];
   },
+
+  'export.ready': async (db, event) => {
+    const p = payloadOf<'export.ready'>(event);
+    const report = await db.reportExport.findUnique({ where: { id: p.exportId } });
+    if (!report?.requestedById || report.status !== 'READY') return [];
+    return [
+      {
+        userId: report.requestedById,
+        type: 'export.ready' as const,
+        title: 'Your report is ready',
+        body: `${report.fileName ?? 'Your export'} can be downloaded for 7 days.`,
+        link: `/orgs/${event.orgId}/analytics/exports`,
+        orgId: event.orgId,
+        dedupeKey: dedupe(event, 'export.ready', report.requestedById),
+      },
+    ];
+  },
 };
