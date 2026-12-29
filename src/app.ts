@@ -10,6 +10,7 @@ import db from './plugins/db.js';
 import redis from './plugins/redis.js';
 import rateLimit from './plugins/rate-limit.js';
 import auth from './plugins/auth.js';
+import livekitPlugin from './plugins/livekit.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import tenant from './plugins/tenant.js';
 import { organizationRoutes } from './modules/organizations/organizations.routes.js';
@@ -39,6 +40,8 @@ import { certificateRoutes } from './modules/certificates/certificates.routes.js
 import { publicCertificateRoutes } from './modules/certificates/certificates.public.routes.js';
 import { analyticsRoutes } from './modules/analytics/analytics.routes.js';
 import { gamificationRoutes } from './modules/gamification/gamification.routes.js';
+import { liveRoutes } from './modules/live/live.routes.js';
+import { liveWebhookRoutes } from './modules/live/live.webhook.js';
 
 export async function buildApp() {
   const app = Fastify({
@@ -72,6 +75,7 @@ export async function buildApp() {
   await app.register(multipart);
   await app.register(jobs);
   await app.register(realtime);
+  await app.register(livekitPlugin);
 
   await app.register(healthRoutes, { prefix: '/health' });
   await app.register(authRoutes, { prefix: '/api/v1/auth' });
@@ -115,6 +119,9 @@ export async function buildApp() {
 
   await app.register(analyticsRoutes, { prefix: '/api/v1/orgs/:orgId' });
   await app.register(gamificationRoutes, { prefix: '/api/v1/orgs/:orgId' });
+
+  await app.register(liveRoutes, { prefix: '/api/v1/orgs/:orgId' });
+  await app.register(liveWebhookRoutes, { prefix: '/api/v1' });
 
   return app;
 }

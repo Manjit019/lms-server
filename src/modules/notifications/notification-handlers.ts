@@ -58,6 +58,32 @@ async function postContext(db: Db, postId: string) {
   };
 }
 
+async function liveNotices(
+  db: Db,
+  event: EventRow,
+  type: 'live.starting' | 'live.cancelled',
+  text: (title: string) => { title: string; body: string },
+) {
+  const p = payloadOf<'live.starting'>(event);
+  const session = await db.liveSession.findUnique({ where: { id: p.sessionId } });
+  if (!session) return [];
+  const learners = await db.enrollment.findMany({
+    where: { courseId: session.courseId, status: { in: ['ACTIVE', 'COMPLETED'] } },
+    select: { userId: true },
+    take: 5000,
+  });
+  const { title, body } = text(session.title);
+  return learners.map((l) => ({
+    userId: l.userId,
+    type,
+    title,
+    body,
+    link: `/orgs/${event.orgId}/live/${session.id}`,
+    orgId: event.orgId,
+    dedupeKey: dedupe(event, type, l.userId),
+  }));
+}
+
 export const EVENT_HANDLERS: Record<string, Handler> = {
   'enrollment.created': async (db, event) => {
     const p = payloadOf<'enrollment.created'>(event);
@@ -419,4 +445,15 @@ export const EVENT_HANDLERS: Record<string, Handler> = {
       },
     ];
   },
+
+  'live.starting': async (db, event) =>
+    liveNotices(db, event, 'live.starting', (title) => ({
+      title: `${title} starts soon`,
+      body: 'Your live class begins in about 15 minutes.',
+    })),
+  'live.cancelled': async (db, event) =>
+    liveNotices(db, event, 'live.cancelled', (title) => ({
+      title: `Cancelled: ${title}`,
+      body: 'This live class has been cancelled.',
+    })),
 };

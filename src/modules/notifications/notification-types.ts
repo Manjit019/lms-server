@@ -115,6 +115,19 @@ export const NOTIFICATION_TYPES = {
     defaults: { inApp: true, email: false },
     mandatory: false,
   },
+
+  'live.starting': {
+    category: 'Live classes',
+    label: 'A live class is about to start',
+    defaults: { inApp: true, email: false },
+    mandatory: false,
+  },
+  'live.cancelled': {
+    category: 'Live classes',
+    label: 'A live class is cancelled',
+    defaults: { inApp: true, email: true },
+    mandatory: false,
+  },
 } as const satisfies Record<string, TypeDefinition>;
 
 export type NotificationType = keyof typeof NOTIFICATION_TYPES;

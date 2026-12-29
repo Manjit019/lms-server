@@ -160,6 +160,22 @@ enum ExportStatus {
   @@map("export_status")
 }
 
+enum LiveSessionStatus {
+  SCHEDULED
+  LIVE
+  ENDED
+  CANCELLED
+
+  @@map("live_session_status")
+}
+
+enum LiveSessionMode {
+  LECTURE
+  DISCUSSION
+
+  @@map("live_session_mode")
+}
+
 
 model User {
   id           String     @id @default(uuid(7)) @db.Uuid
@@ -197,6 +213,9 @@ model User {
   xpEntries            XpEntry[]
   userBadges           UserBadge[]
   gamificationProfiles GamificationProfile[]
+
+  hostedSessions LiveSession[]    @relation("LiveHost")
+  liveAttendance LiveAttendance[]
 
   @@map("users")
 }
@@ -262,6 +281,9 @@ model Organization {
   xpEntries            XpEntry[]
   userBadges           UserBadge[]
   gamificationProfiles GamificationProfile[]
+
+  liveSessions   LiveSession[]
+  liveAttendance LiveAttendance[]
 
   @@map("organizations")
 }
@@ -405,6 +427,8 @@ model Course {
   threads Thread[]
   certificateConfigs CourseCertificateConfig[]
   dailyStats CourseDailyStat[]
+
+  liveSessions LiveSession[]
 
   @@unique([orgId, slug])
   @@unique([id, orgId])
@@ -1264,4 +1288,53 @@ model GamificationProfile {
 
   @@id([orgId, userId])
   @@map("gamification_profiles")
+}
+
+model LiveSession {
+  id              String            @id @default(uuid(7)) @db.Uuid
+  orgId           String            @map("org_id") @db.Uuid
+  courseId        String            @map("course_id") @db.Uuid
+  hostId          String?           @map("host_id") @db.Uuid
+  title           String
+  description     String?
+  startsAt        DateTime          @map("starts_at")
+  endsAt          DateTime          @map("ends_at")
+  mode            LiveSessionMode   @default(LECTURE)
+  maxParticipants Int               @default(100) @map("max_participants")
+  status          LiveSessionStatus @default(SCHEDULED)
+  startedAt       DateTime?         @map("started_at")
+  endedAt         DateTime?         @map("ended_at")
+  cancelledAt     DateTime?         @map("cancelled_at")
+  reminderSentAt  DateTime?         @map("reminder_sent_at")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  org        Organization     @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  course     Course           @relation(fields: [courseId, orgId], references: [id, orgId], onDelete: Cascade)
+  host       User?            @relation("LiveHost", fields: [hostId], references: [id], onDelete: SetNull)
+  attendance LiveAttendance[]
+
+  @@unique([id, orgId])
+  @@index([orgId, startsAt])
+  @@index([courseId, startsAt])
+  @@map("live_sessions")
+}
+model LiveAttendance {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  orgId         String    @map("org_id") @db.Uuid
+  sessionId     String    @map("session_id") @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  firstJoinedAt DateTime  @map("first_joined_at")
+  lastLeftAt    DateTime? @map("last_left_at")
+  openedAt      DateTime? @map("opened_at")
+  totalSeconds  Int       @default(0) @map("total_seconds")
+  joinCount     Int       @default(0) @map("join_count")
+
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  session LiveSession  @relation(fields: [sessionId, orgId], references: [id, orgId], onDelete: Cascade)
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, userId])
+  @@index([orgId, userId])
+  @@map("live_attendance")
 }

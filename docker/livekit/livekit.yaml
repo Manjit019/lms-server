@@ -1,0 +1,15 @@
+port: 7880
+rtc:
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 50020
+  use_external_ip: false
+  node_ip: 127.0.0.1
+keys:
+  devkey: slfow0pshgapg98hgrsggoh;wsgwfisdafiow32r30ohwefihfsdguo32lr;afs;dfhower
+webhook:
+  api_key: devkey
+  urls:
+    - http://host.docker.internal:3000/api/v1/webhooks/livekit
+logging:
+  level: info
