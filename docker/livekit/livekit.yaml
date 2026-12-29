@@ -13,3 +13,5 @@ webhook:
     - http://host.docker.internal:3000/api/v1/webhooks/livekit
 logging:
   level: info
+redis:
+  address: redis:6380

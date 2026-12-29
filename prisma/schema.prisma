@@ -183,6 +183,16 @@ enum LivePollStatus {
   @@map("live_poll_status")
 }
 
+enum LiveRecordingStatus {
+  STARTING
+  RECORDING
+  PROCESSING
+  READY
+  FAILED
+
+  @@map("live_recording_status")
+}
+
 model User {
   id           String     @id @default(uuid(7)) @db.Uuid
   email        String     @unique
@@ -293,6 +303,7 @@ model Organization {
   liveAttendance LiveAttendance[]
   livePolls     LivePoll[]
   livePollVotes LivePollVote[]
+  liveRecordings LiveRecording[]
 
   @@map("organizations")
 }
@@ -1325,6 +1336,7 @@ model LiveSession {
   course     Course           @relation(fields: [courseId, orgId], references: [id, orgId], onDelete: Cascade)
   host       User?            @relation("LiveHost", fields: [hostId], references: [id], onDelete: SetNull)
   attendance LiveAttendance[]
+  recordings  LiveRecording[]
 
   @@unique([id, orgId])
   @@index([orgId, startsAt])
@@ -1385,4 +1397,29 @@ model LivePollVote {
 
   @@id([pollId, userId])
   @@map("live_poll_votes")
+}
+
+model LiveRecording {
+  id              String              @id @default(uuid(7)) @db.Uuid
+  orgId           String              @map("org_id") @db.Uuid
+  sessionId       String              @map("session_id") @db.Uuid
+  egressId        String              @unique @map("egress_id")
+  startedById     String?             @map("started_by_id") @db.Uuid
+  status          LiveRecordingStatus @default(STARTING)
+  fileKey         String              @map("file_key")
+  published       Boolean             @default(false)
+  lessonId        String?             @map("lesson_id") @db.Uuid
+  durationSeconds Int?                @map("duration_seconds")
+  sizeBytes       BigInt?             @map("size_bytes")
+  error           String?
+  startedAt       DateTime            @default(now()) @map("started_at")
+  endedAt         DateTime?           @map("ended_at")
+
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  session LiveSession  @relation(fields: [sessionId, orgId], references: [id, orgId], onDelete: Cascade)
+
+  @@index([sessionId, startedAt])
+  @@index([orgId, startedAt])
+  @@index([lessonId])
+  @@map("live_recordings")
 }

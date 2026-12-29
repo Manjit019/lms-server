@@ -3,6 +3,56 @@ import type { LiveWebhook } from '../../infra/livekit/livekit.js';
 import { withTenant, type Db } from '../../shared/db/tenant.js';
 import { parseRoomName, UUID_RE } from './live.rooms.js';
 
+type EgressUpdate = NonNullable<LiveWebhook['egress']>;
+
+const FINAL = new Set(['READY', 'FAILED']);
+
+// Moves a recording forward, never backwards, as LiveKit reports on the egress job
+async function applyEgress(db: Db, egress: EgressUpdate, at: Date) {
+  const recording = await db.liveRecording.findUnique({ where: { egressId: egress.id } });
+  if (!recording || FINAL.has(recording.status)) return;
+
+  switch (egress.status) {
+    case 'ACTIVE':
+      if (recording.status === 'STARTING') {
+        await db.liveRecording.update({
+          where: { id: recording.id },
+          data: { status: 'RECORDING' },
+        });
+      }
+      break;
+    case 'ENDING':
+      await db.liveRecording.update({
+        where: { id: recording.id },
+        data: { status: 'PROCESSING' },
+      });
+      break;
+    case 'COMPLETE':
+      await db.liveRecording.update({
+        where: { id: recording.id },
+        data: {
+          status: 'READY',
+          endedAt: at,
+          durationSeconds: egress.durationSeconds,
+          sizeBytes: egress.sizeBytes === null ? null : BigInt(egress.sizeBytes),
+        },
+      });
+      break;
+    case 'FAILED':
+    case 'ABORTED':
+    case 'LIMIT_REACHED':
+      await db.liveRecording.update({
+        where: { id: recording.id },
+        data: {
+          status: 'FAILED',
+          endedAt: at,
+          error: (egress.error ?? egress.status).slice(0, 300),
+        },
+      });
+      break;
+  }
+}
+
 // Adds the time of every open connection to its total and marks it closed
 export async function closeOpenIntervals(db: Db, sessionId: string, at: Date) {
   const open = await db.liveAttendance.findMany({ where: { sessionId, openedAt: { not: null } } });
@@ -26,6 +76,11 @@ export async function applyLiveWebhook(prisma: PrismaClient, event: LiveWebhook)
   await withTenant(prisma, room.orgId, async (db) => {
     const session = await db.liveSession.findUnique({ where: { id: room.sessionId } });
     if (!session) return;
+
+    if (event.egress) {
+      await applyEgress(db, event.egress, at);
+      return;
+    }
 
     switch (event.event) {
       case 'room_started':

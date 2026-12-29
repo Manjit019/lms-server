@@ -63,6 +63,19 @@ services:
       - 'host.docker.internal:host-gateway'
     restart: unless-stopped
 
+  livekit-egress:
+    image: livekit/egress:latest
+    cap_add:
+      - SYS_ADMIN
+    environment:
+      EGRESS_CONFIG_FILE: /etc/egress.yaml
+    volumes:
+      - ./docker/livekit/egress.yaml:/etc/egress.yaml:ro
+    depends_on:
+      - livekit
+      - redis
+    restart: unless-stopped
+
 volumes:
   postgres_data:
   redis_data:

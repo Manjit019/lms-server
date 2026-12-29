@@ -59,6 +59,10 @@ export const SECTIONS = {
     })
     .partial()
     .strict(),
+
+  live: z.object({
+    recordingEnabled: z.boolean().default(false),
+  }),
 };
 
 type Sections = typeof SECTIONS;
@@ -74,6 +78,7 @@ export const DEFAULTS: OrgSettings = {
   gamification: { enabled: true, leaderboards: true },
   catalog: { publicCatalog: false, reviewsEnabled: true },
   messaging: { enabled: true, learnerToLearner: false },
+  live: { recordingEnabled: false },
 };
 
 export const setSchema = z.object(SECTIONS).partial().strict();

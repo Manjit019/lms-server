@@ -1,0 +1,7 @@
+log_level: info
+api_key: devkey
+api_secret: dev-secret-change-me-this-is-at-least-32-chars
+ws_url: ws://livekit:7880
+insecure: true
+redis:
+  address: redis:6379

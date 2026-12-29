@@ -43,6 +43,7 @@ import { gamificationRoutes } from './modules/gamification/gamification.routes.j
 import { liveRoutes } from './modules/live/live.routes.js';
 import { liveWebhookRoutes } from './modules/live/live.webhook.js';
 import { liveRoomRoutes } from './modules/live/live.room.routes.js';
+import { liveRecordingRoutes } from './modules/live/live.recording.routes.js';
 
 export async function buildApp() {
   const app = Fastify({
@@ -124,6 +125,7 @@ export async function buildApp() {
   await app.register(liveRoutes, { prefix: '/api/v1/orgs/:orgId' });
   await app.register(liveWebhookRoutes, { prefix: '/api/v1' });
   await app.register(liveRoomRoutes, { prefix: '/api/v1/orgs/:orgId' });
+  await app.register(liveRecordingRoutes, { prefix: '/api/v1/orgs/:orgId' });
 
   return app;
 }

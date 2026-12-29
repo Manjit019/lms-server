@@ -57,6 +57,13 @@ const schema = z.object({
   LIVEKIT_URL: z.string().optional(),
   LIVEKIT_API_KEY: z.string().optional(),
   LIVEKIT_API_SECRET: z.string().optional(),
+
+  EGRESS_S3_ENDPOINT: z.string().optional(),
+  EGRESS_S3_BUCKET: z.string().optional(),
+  EGRESS_S3_ACCESS_KEY: z.string().optional(),
+  EGRESS_S3_SECRET: z.string().optional(),
+  EGRESS_S3_REGION: z.string().default('us-east-1'),
+  RECORDING_RETENTION_DAYS: z.coerce.number().int().min(0).default(90), // 0 keeps recordings forever
 });
 
 export const env = schema.parse(process.env);

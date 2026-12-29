@@ -19,7 +19,12 @@
 import {
   AccessToken,
   DataPacket_Kind,
+  EgressClient,
+  EgressStatus,
+  EncodedFileOutput,
+  EncodedFileType,
   RoomServiceClient,
+  S3Upload,
   type TrackSource,
   WebhookReceiver,
 } from 'livekit-server-sdk';
@@ -44,6 +49,13 @@ export type LiveWebhook = {
   roomName: string | null;
   identity: string | null;
   at: number; // ms since epoch
+  egress?: {
+    id: string;
+    status: string; // STARTING, ACTIVE, ENDING, COMPLETE, FAILED, ABORTED, LIMIT_REACHED
+    error: string | null;
+    durationSeconds: number | null;
+    sizeBytes: number | null;
+  };
 };
 
 export type ParticipantView = {
@@ -74,6 +86,9 @@ export interface LiveKitService {
   muteParticipant(room: string, identity: string): Promise<number>; // returns how many tracks were muted
   removeParticipant(room: string, identity: string): Promise<void>;
   sendData(room: string, topic: string, payload: unknown, to?: string[]): Promise<void>;
+  recording: boolean; // whether this server can record
+  startRecording(room: string, filepath: string): Promise<{ egressId: string }>;
+  stopRecording(egressId: string): Promise<void>;
 }
 
 const HAND = 'hand';
@@ -82,9 +97,17 @@ export function createLiveKit(config: {
   url: string;
   apiKey: string;
   apiSecret: string;
+  recording?: {
+    endpoint: string;
+    bucket: string;
+    accessKey: string;
+    secret: string;
+    region: string;
+  };
 }): LiveKitService {
   const rooms = new RoomServiceClient(config.url, config.apiKey, config.apiSecret);
   const receiver = new WebhookReceiver(config.apiKey, config.apiSecret);
+  const egress = new EgressClient(config.url, config.apiKey, config.apiSecret);
 
   const toView = (p: Awaited<ReturnType<RoomServiceClient['getParticipant']>>): ParticipantView => {
     const hand = Number(p.attributes?.[HAND] ?? '');
@@ -102,6 +125,7 @@ export function createLiveKit(config: {
   return {
     enabled: true,
     url: config.url,
+    recording: Boolean(config.recording),
 
     async createToken(o) {
       const token = new AccessToken(config.apiKey, config.apiSecret, {
@@ -136,12 +160,23 @@ export function createLiveKit(config: {
     async verifyWebhook(body, authorization) {
       const event = await receiver.receive(body, authorization);
       const seconds = Number(event.createdAt);
+      const info = event.egressInfo;
+      const file = info?.fileResults?.[0];
       return {
         id: event.id,
         event: event.event,
-        roomName: event.room?.name ?? null,
+        roomName: event.room?.name ?? info?.roomName ?? null,
         identity: event.participant?.identity ?? null,
         at: seconds > 0 ? seconds * 1000 : Date.now(),
+        ...(info && {
+          egress: {
+            id: info.egressId,
+            status: (EgressStatus[info.status] ?? 'UNKNOWN').replace('EGRESS_', ''),
+            error: info.error || null,
+            durationSeconds: file ? Math.round(Number(file.duration) / 1_000_000_000) : null,
+            sizeBytes: file ? Number(file.size) : null,
+          },
+        }),
       };
     },
 
@@ -202,6 +237,41 @@ export function createLiveKit(config: {
         { topic, ...(to && { destinationIdentities: to }) },
       );
     },
+
+    async startRecording(room, filepath) {
+      const target = config.recording;
+      if (!target)
+        throw new AppError(
+          503,
+          'RECORDING_UNAVAILABLE',
+          'Recording is not configured on this server',
+        );
+      const output = new EncodedFileOutput({
+        fileType: EncodedFileType.MP4,
+        filepath,
+        output: {
+          case: 's3',
+          value: new S3Upload({
+            accessKey: target.accessKey,
+            secret: target.secret,
+            region: target.region,
+            endpoint: target.endpoint,
+            bucket: target.bucket,
+            forcePathStyle: true, // SeaweedFS uses path-style addressing
+          }),
+        },
+      });
+      const info = await egress.startRoomCompositeEgress(
+        room,
+        { file: output },
+        { layout: 'speaker' },
+      );
+      return { egressId: info.egressId };
+    },
+
+    async stopRecording(egressId) {
+      await egress.stopEgress(egressId);
+    },
   };
 }
 
@@ -212,6 +282,7 @@ export function createDisabledLiveKit(): LiveKitService {
   return {
     enabled: false,
     url: '',
+    recording: false,
     createToken: async () => unavailable(),
     ensureRoom: async () => unavailable(),
     deleteRoom: async () => unavailable(),
@@ -221,6 +292,8 @@ export function createDisabledLiveKit(): LiveKitService {
     muteParticipant: async () => unavailable(),
     removeParticipant: async () => unavailable(),
     sendData: async () => unavailable(),
+    startRecording: async () => unavailable(),
+    stopRecording: async () => unavailable(),
   };
 }
 
@@ -234,6 +307,8 @@ export type FakeLiveKit = LiveKitService & {
   sent: { room: string; topic: string; payload: unknown; to?: string[] }[];
   participants: Map<string, ParticipantView[]>;
   addParticipant(room: string, identity: string, name: string): void;
+  recordings: { room: string; filepath: string; egressId: string }[];
+  stopped: string[];
 };
 
 export function createFakeLiveKit(): FakeLiveKit {
@@ -250,6 +325,9 @@ export function createFakeLiveKit(): FakeLiveKit {
     muted: [],
     sent: [],
     participants,
+    recording: true,
+    recordings: [],
+    stopped: [],
     addParticipant(room, identity, name) {
       const list = participants.get(room) ?? [];
       list.push({
@@ -302,6 +380,15 @@ export function createFakeLiveKit(): FakeLiveKit {
     },
     async sendData(room, topic, payload, to) {
       fake.sent.push({ room, topic, payload, to });
+    },
+
+    async startRecording(room, filepath) {
+      const egressId = `EG_${fake.recordings.length + 1}_${Math.random().toString(36).slice(2, 8)}`;
+      fake.recordings.push({ room, filepath, egressId });
+      return { egressId };
+    },
+    async stopRecording(egressId) {
+      fake.stopped.push(egressId);
     },
   };
   return fake;

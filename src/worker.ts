@@ -29,6 +29,7 @@ import { pruneExports } from './jobs/handlers/prune-exports.js';
 import { generateReport } from './jobs/handlers/generate-report.js';
 import { awardGamification } from './jobs/handlers/award-gamification.js';
 import { liveMaintenance } from './jobs/handlers/live-maintenance.js';
+import { pruneRecordings } from './jobs/handlers/prune-recordings.js';
 
 const log = pino({
   level: env.LOG_LEVEL,
@@ -119,6 +120,8 @@ const maintenanceWorker = new Worker(
         return awardGamification(ctx);
       case 'live-maintenance':
         return liveMaintenance(ctx);
+      case 'prune-recordings':
+        return pruneRecordings(ctx);
 
       default:
         throw new Error(`Unknown maintenance job: ${job.name}`);
@@ -198,6 +201,12 @@ await maintenanceQueue.upsertJobScheduler(
   'live-maintenance',
   { pattern: '* * * * *' },
   { name: 'live-maintenance', opts: scheduledOptions },
+);
+
+await maintenanceQueue.upsertJobScheduler(
+  'prune-recordings',
+  { pattern: '45 3 * * *' },
+  { name: 'prune-recordings', opts: scheduledOptions },
 );
 
 log.info('Worker started');
