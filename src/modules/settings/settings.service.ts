@@ -6,6 +6,7 @@ import type { StorageService } from '../../infra/storage/storage.js';
 import { processImage } from '../../shared/files/images.js';
 import { NotFoundError } from '../../shared/errors/app-error.js';
 import { applyChanges, resolveSettings, type SettingsOverrides } from './settings.registry.js';
+import { recordAudit } from '../audit/audit.js';
 
 export function createSettingsService(deps: {
   prisma: PrismaClient;
@@ -79,6 +80,11 @@ export function createSettingsService(deps: {
           ) as Prisma.InputJsonValue;
         }
         return tx.organization.update({ where: { id: orgId }, data });
+      });
+      await recordAudit(prisma, {
+        orgId: orgId,
+        action: 'org.settings_updated',
+        targetType: 'user',
       });
       return toView(org);
     },

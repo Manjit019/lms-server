@@ -52,6 +52,10 @@ export function createAccountService(deps: {
       : Promise.resolve(null);
 
   async function toProfile(user: User) {
+    const second = await prisma.twoFactor.findUnique({
+      where: { userId: user.id },
+      select: { enabledAt: true },
+    });
     return {
       id: user.id,
       email: user.email,
@@ -62,6 +66,7 @@ export function createAccountService(deps: {
       locale: user.locale,
       theme: user.theme,
       emailVerified: user.emailVerifiedAt !== null,
+      twoFactorEnabled: Boolean(second?.enabledAt),
       avatarUrl: await avatarUrl(user.avatarKey),
       createdAt: user.createdAt.toISOString(),
     };

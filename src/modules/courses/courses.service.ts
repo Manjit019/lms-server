@@ -6,6 +6,7 @@ import type { Db } from '../../shared/db/tenant.js';
 import { withTenant } from '../../shared/db/tenant.js';
 import { ConflictError, NotFoundError } from '../../shared/errors/app-error.js';
 import { toPage } from '../../shared/pagination.js';
+import { recordAudit } from '../audit/audit.js';
 import { coursesRepository as courses } from './courses.repository.js';
 
 type Ctx = { orgId: string; role: OrgRole };
@@ -102,6 +103,12 @@ export function createCoursesService(prisma: PrismaClient) {
           ...(status === 'PUBLISHED' && !existing.publishedAt && { publishedAt: new Date() }),
         });
       });
+      await recordAudit(prisma, {
+        orgId: ctx.orgId,
+        action: 'course.status_changed',
+        targetType: 'user',
+      });
+
       return toCourse(course);
     },
 

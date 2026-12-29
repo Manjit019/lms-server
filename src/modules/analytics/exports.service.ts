@@ -3,6 +3,7 @@ import type { Jobs } from '../../infra/queue/queues.js';
 import type { StorageService } from '../../infra/storage/storage.js';
 import { withTenant, type Db } from '../../shared/db/tenant.js';
 import { AppError, ConflictError, NotFoundError } from '../../shared/errors/app-error.js';
+import { recordAudit } from '../audit/audit.js';
 import type { Ctx } from '../certificates/certificates.core.js';
 import { authorizeReport, type ReportKind } from './reports.js';
 
@@ -59,6 +60,19 @@ export function createExportsService(deps: {
           },
         });
       });
+
+      await recordAudit(
+        prisma,
+        {
+          orgId: ctx.orgId,
+          actorId: ctx.userId,
+          action: 'export.requested',
+          targetType: 'export',
+          targetId: created.id,
+          metadata: { report: input.report, format: input.format },
+        },
+        undefined,
+      );
 
       try {
         await jobs.generateReport(created.id, ctx.orgId);

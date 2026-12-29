@@ -17,6 +17,7 @@ export const profileSchema = z.object({
   locale: z.string(),
   theme: themeSchema,
   emailVerified: z.boolean(),
+  twoFactorEnabled: z.boolean(),
   avatarUrl: z.string().nullable(),
   createdAt: z.string(),
 });

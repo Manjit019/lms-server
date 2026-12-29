@@ -53,6 +53,10 @@ export type EventMap = {
 
   'live.starting': { sessionId: string };
   'live.cancelled': { sessionId: string };
+
+  'account.2fa_enabled': { userId: string };
+  'account.2fa_disabled': { userId: string };
+  'account.locked': { userId: string };
 };
 
 type EventDb = Pick<PrismaClient, 'domainEvent'>;

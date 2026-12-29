@@ -11,6 +11,7 @@ import {
 } from '../../shared/errors/app-error.js';
 import { requireCourseStaff, type Ctx } from '../certificates/certificates.core.js';
 import { roomName } from './live.rooms.js';
+import { recordAudit } from '../audit/audit.js';
 
 type Redis = FastifyInstance['redis'];
 
@@ -220,6 +221,14 @@ export function createLiveRoomService(deps: {
         } catch {
           // Already gone: the ban still applies
         }
+        await recordAudit(db, {
+          orgId: ctx.orgId,
+          actorId: ctx.userId,
+          action: 'live.participant_removed',
+          targetType: 'user',
+          targetId: userId,
+          metadata: { ban },
+        });
         return { ok: true as const };
       });
     },

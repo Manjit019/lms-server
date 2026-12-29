@@ -232,6 +232,9 @@ model User {
   emailVerifiedAt DateTime?    @map("email_verified_at")
   emailTokens     EmailToken[]
 
+  twoFactor     TwoFactor?
+  recoveryCodes RecoveryCode[]
+
   notifications           Notification[]
   notificationPreferences NotificationPreference[]
   certificates Certificate[] @relation("CertificateHolder")
@@ -1455,4 +1458,46 @@ model LiveStream {
 
   @@index([sessionId, startedAt])
   @@map("live_streams")
+}
+
+model TwoFactor {
+  userId    String    @id @map("user_id") @db.Uuid
+  secretEnc String    @map("secret_enc")
+  enabledAt DateTime? @map("enabled_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("two_factor")
+}
+
+model RecoveryCode {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  String    @unique @map("code_hash")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("recovery_codes")
+}
+
+// Append-only
+model AuditLog {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  orgId      String?  @map("org_id") @db.Uuid
+  actorId    String?  @map("actor_id") @db.Uuid
+  action     String
+  targetType String?  @map("target_type")
+  targetId   String?  @map("target_id")
+  ip         String?
+  userAgent  String?  @map("user_agent")
+  metadata   Json     @default("{}")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([orgId, id(sort: Desc)])
+  @@index([actorId, id(sort: Desc)])
+  @@map("audit_logs")
 }

@@ -128,6 +128,25 @@ export const NOTIFICATION_TYPES = {
     defaults: { inApp: true, email: true },
     mandatory: false,
   },
+
+  'account.2fa_enabled': {
+    category: 'Security',
+    label: 'Two-factor authentication is turned on',
+    defaults: { inApp: true, email: true },
+    mandatory: true,
+  },
+  'account.2fa_disabled': {
+    category: 'Security',
+    label: 'Two-factor authentication is turned off',
+    defaults: { inApp: true, email: true },
+    mandatory: true,
+  },
+  'account.locked': {
+    category: 'Security',
+    label: 'Your account is temporarily locked',
+    defaults: { inApp: true, email: true },
+    mandatory: true,
+  },
 } as const satisfies Record<string, TypeDefinition>;
 
 export type NotificationType = keyof typeof NOTIFICATION_TYPES;

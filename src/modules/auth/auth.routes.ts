@@ -5,10 +5,12 @@ import {
   authResponseSchema,
   forgotPasswordBodySchema,
   loginBodySchema,
+  loginResponseSchema,
   refreshBodySchema,
   registerBodySchema,
   resetPasswordBodySchema,
   tokensResponseSchema,
+  twoFactorLoginBodySchema,
   verifyEmailBodySchema,
 } from './auth.schema.js';
 import { publicUserSchema } from '../users/users.schema.js';
@@ -52,10 +54,23 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       schema: {
         tags: ['auth'],
         body: loginBodySchema,
-        response: { 200: authResponseSchema },
+        response: { 200: loginResponseSchema },
       },
     },
     async (request) => service.login(request.body, clientMeta(request)),
+  );
+
+  app.post(
+    '/login/2fa',
+    {
+      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+      schema: {
+        tags: ['auth'],
+        body: twoFactorLoginBodySchema,
+        response: { 200: authResponseSchema },
+      },
+    },
+    async (request) => service.loginWithTwoFactor(request.body, clientMeta(request)),
   );
 
   app.post(

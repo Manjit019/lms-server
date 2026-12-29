@@ -23,6 +23,7 @@ import {
   updateTemplateBodySchema,
 } from './certificates.schema.js';
 import { createTemplatesService } from './templates.service.js';
+import { auditMeta, recordAudit } from '../audit/audit.js';
 
 export const certificateRoutes: FastifyPluginAsyncZod = async (app) => {
   app.addHook('onRequest', app.authenticate);
@@ -191,6 +192,13 @@ export const certificateRoutes: FastifyPluginAsyncZod = async (app) => {
         request.params.certificateId,
         request.body.reason,
       );
+      await recordAudit(app.prisma, {
+        ...auditMeta(request),
+        orgId: request.params.orgId,
+        action: 'certificate.revoked',
+        targetType: 'user',
+        targetId: request.params.certificateId,
+      });
       return reply.status(204).send();
     },
   );

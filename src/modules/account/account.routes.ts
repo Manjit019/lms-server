@@ -12,6 +12,17 @@ import {
   updateProfileBodySchema,
 } from './account.schema.js';
 import { createAccountService } from './account.service.js';
+import { auditMeta, recordAudit } from '../audit/audit.js';
+import { createTwoFactorService } from '../auth/two-factor.service.js';
+import type { FastifyRequest } from 'fastify';
+import {
+  recoveryCodesResponseSchema,
+  twoFactorEnableBodySchema,
+  twoFactorManageBodySchema,
+  twoFactorSetupBodySchema,
+  twoFactorSetupResponseSchema,
+  twoFactorStatusSchema,
+} from '../auth/auth.schema.js';
 
 export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
   app.addHook('onRequest', app.authenticate);
@@ -26,6 +37,13 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
   const security = [{ bearerAuth: [] }];
   const tags = ['account'];
   const limit = (max: number) => ({ rateLimit: { max, timeWindow: '1 minute' } });
+
+  const twoFactor = createTwoFactorService({ prisma: app.prisma, redis: app.redis });
+
+  const meta = (request: FastifyRequest) => ({
+    ip: request.ip,
+    userAgent: request.headers['user-agent'],
+  });
 
   app.get('/', { schema: { tags, security, response: { 200: profileSchema } } }, async (request) =>
     service.getProfile(request.user.sub),
@@ -72,6 +90,11 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
     { config: limit(5), schema: { tags, security, body: changePasswordBodySchema } },
     async (request, reply) => {
       await service.changePassword(request.user.sub, request.user.sid, request.body);
+      await recordAudit(
+        app.prisma,
+        { ...auditMeta(request), action: 'auth.password_changed' },
+        app.log,
+      );
       return reply.status(204).send();
     },
   );
@@ -111,6 +134,69 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
     async (request, reply) => {
       await service.deleteAccount(request.user.sub, request.body.password);
       return reply.status(204).send();
+    },
+  );
+
+  // 2fa
+
+  app.get(
+    '/2fa',
+    { schema: { tags, security, response: { 200: twoFactorStatusSchema } } },
+    async (request) => twoFactor.status(request.user.sub),
+  );
+
+  app.post(
+    '/2fa/setup',
+    {
+      config: limit(5),
+      schema: {
+        tags,
+        security,
+        body: twoFactorSetupBodySchema,
+        response: { 200: twoFactorSetupResponseSchema },
+      },
+    },
+    async (request) => twoFactor.begin(request.user.sub, request.body.password),
+  );
+
+  app.post(
+    '/2fa/enable',
+    {
+      config: limit(10),
+      schema: {
+        tags,
+        security,
+        body: twoFactorEnableBodySchema,
+        response: { 200: recoveryCodesResponseSchema },
+      },
+    },
+    async (request) => twoFactor.enable(request.user.sub, request.body.code, meta(request)),
+  );
+
+  app.post(
+    '/2fa/disable',
+    { config: limit(5), schema: { tags, security, body: twoFactorManageBodySchema } },
+    async (request, reply) => {
+      const { password, ...factor } = request.body;
+      await twoFactor.disable(request.user.sub, password, factor, meta(request));
+      return reply.status(204).send();
+    },
+  );
+
+  app.post(
+    '/2fa/recovery-codes',
+    {
+      config: limit(5),
+      schema: {
+        tags,
+        security,
+        body: twoFactorManageBodySchema,
+        response: { 200: recoveryCodesResponseSchema },
+      },
+    },
+    async (request) => {
+      const { password, ...factor } = request.body;
+      return twoFactor.regenerateRecoveryCodes(request.user.sub, password, factor, meta(request));
     },
   );
 };

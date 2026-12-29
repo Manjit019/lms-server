@@ -13,6 +13,7 @@ import {
 } from './organizations.schema.js';
 import { z } from 'zod';
 import { getTenant } from '../../plugins/tenant.js';
+import { auditMeta, recordAudit } from '../audit/audit.js';
 
 export const organizationRoutes: FastifyPluginAsyncZod = async (app) => {
   app.addHook('onRequest', app.authenticate);
@@ -86,6 +87,14 @@ export const organizationRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (request, reply) => {
       const member = await members.add(getTenant(request).role, request.params.orgId, request.body);
+      await recordAudit(app.prisma, {
+        ...auditMeta(request),
+        orgId: request.params.orgId,
+        action: 'member.added',
+        targetType: 'user',
+        targetId: member.userId,
+        metadata: { role: member.role },
+      });
       return reply.status(201).send(member);
     },
   );
@@ -102,13 +111,23 @@ export const organizationRoutes: FastifyPluginAsyncZod = async (app) => {
         response: { 200: memberSchema },
       },
     },
-    async (request) =>
-      members.changeRole(
+    async (request) => {
+      const member = await members.changeRole(
         getTenant(request).role,
         request.params.orgId,
         request.params.userId,
         request.body.role,
-      ),
+      );
+      await recordAudit(app.prisma, {
+        ...auditMeta(request),
+        orgId: request.params.orgId,
+        action: 'member.role_changed',
+        targetType: 'user',
+        targetId: request.params.userId,
+        metadata: { role: member.role },
+      });
+      return member;
+    },
   );
 
   app.delete(
@@ -119,6 +138,13 @@ export const organizationRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (request, reply) => {
       await members.remove(getTenant(request).role, request.params.orgId, request.params.userId);
+      await recordAudit(app.prisma, {
+        ...auditMeta(request),
+        orgId: request.params.orgId,
+        action: 'member.removed',
+        targetType: 'user',
+        targetId: request.params.userId,
+      });
       return reply.status(204).send();
     },
   );

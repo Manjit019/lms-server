@@ -5,6 +5,7 @@ import { env } from '../../config/env.js';
 import { generateOpaqueToken, hashToken } from './auth.tokens.js';
 import { randomUUID } from 'node:crypto';
 import {
+  AppError,
   BadRequestError,
   ConflictError,
   UnauthorizedError,
@@ -15,6 +16,8 @@ import type { Jobs } from '../../infra/queue/queues.js';
 import type { FastifyBaseLogger } from 'fastify';
 import { createSessionRevocation } from './session-revocation.js';
 import { recordEvent } from '../events/events.js';
+import { createTwoFactorService } from './two-factor.service.js';
+import { recordAudit } from '../audit/audit.js';
 
 type ClientMeta = {
   ip?: string;
@@ -31,8 +34,18 @@ export function createAuthService(
   log: FastifyBaseLogger,
 ) {
   const { revokeFamily, revokeAllSessions } = createSessionRevocation(prisma, redis);
+  const twoFactor = createTwoFactorService({ prisma, redis });
+
   const users = createUsersRepository(prisma);
   const refreshTtlMs = env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000;
+
+  const LOCK_SECONDS = env.LOGIN_LOCK_MINUTES * 60;
+  const CHALLENGE_SECONDS = 300;
+  const MAX_CHALLENGE_TRIES = 3;
+
+  const failKey = (email: string) => `login:fail:${email}`;
+  const lockKey = (email: string) => `login:lock:${email}`;
+  const challengeKey = (token: string) => `2fa:challenge:${hashToken(token)}`;
 
   async function issueTokens(userId: string, familyId: string, meta: ClientMeta) {
     const refreshToken = generateOpaqueToken();
@@ -81,6 +94,32 @@ export function createAuthService(
     return { userId: stored.userId, newEmail: stored.newEmail };
   }
 
+  async function assertNotLocked(email: string) {
+    const remaining = await redis.ttl(lockKey(email));
+    if (remaining > 0) {
+      throw new AppError(
+        429,
+        'ACCOUNT_LOCKED',
+        `Too many failed attempts. Try again in ${Math.ceil(remaining / 60)} minutes.`,
+      );
+    }
+  }
+
+  async function recordFailure(email: string, userId: string | undefined, meta: ClientMeta) {
+    const failures = await redis.incr(failKey(email));
+    if (failures === 1) await redis.expire(failKey(email), LOCK_SECONDS);
+    if (failures < env.LOGIN_MAX_FAILURES) return;
+
+    await redis.set(lockKey(email), '1', 'EX', LOCK_SECONDS);
+    await redis.del(failKey(email));
+    if (userId) {
+      await recordAudit(prisma, { ...meta, actorId: userId, action: 'auth.login_locked' }, log);
+      await enqueue(async () => {
+        await recordEvent(prisma, 'account.locked', { actorId: userId, payload: { userId } });
+      });
+    }
+  }
+
   return {
     async register(input: { email: string; password: string; name: string }, meta: ClientMeta) {
       const passwordHash = await hash(input.password);
@@ -102,13 +141,74 @@ export function createAuthService(
     },
 
     async login(input: { email: string; password: string }, meta: ClientMeta) {
+      await assertNotLocked(input.email);
+
       const user = await users.findByEmail(input.email);
       const passwordOk = await verify(user?.passwordHash ?? DUMMY_HASH, input.password);
 
       if (!user || !passwordOk || user.status !== 'ACTIVE') {
+        await recordFailure(input.email, user?.id, meta);
         throw new UnauthorizedError('Invalid email or password');
       }
+
+      if (await twoFactor.isEnabled(user.id)) {
+        const challengeToken = generateOpaqueToken();
+        await redis.set(challengeKey(challengeToken), user.id, 'EX', CHALLENGE_SECONDS);
+        return { twoFactorRequired: true as const, challengeToken, expiresIn: CHALLENGE_SECONDS };
+      }
+
+      await redis.del(failKey(input.email));
+      await recordAudit(
+        prisma,
+        { ...meta, actorId: user.id, action: 'auth.login', metadata: { method: 'password' } },
+        log,
+      );
+
       const tokens = await issueTokens(user.id, randomUUID(), meta);
+      return { user: toPublicUser(user), ...tokens };
+    },
+
+    async loginWithTwoFactor(
+      input: { challengeToken: string; code?: string; recoveryCode?: string },
+      meta: ClientMeta,
+    ) {
+      const key = challengeKey(input.challengeToken);
+      const userId = await redis.get(key);
+      if (!userId) throw new UnauthorizedError('This sign-in expired. Please start again.');
+
+      const user = await users.findById(userId);
+      if (!user || user.status !== 'ACTIVE')
+        throw new UnauthorizedError('This sign-in expired. Please start again.');
+      await assertNotLocked(user.email);
+
+      const tries = await redis.incr(`${key}:tries`);
+      await redis.expire(`${key}:tries`, CHALLENGE_SECONDS);
+      if (tries > MAX_CHALLENGE_TRIES) {
+        await redis.del(key, `${key}:tries`);
+        await recordFailure(user.email, user.id, meta);
+        throw new UnauthorizedError('Too many attempts. Please sign in again.');
+      }
+
+      const method = await twoFactor.checkSecondFactor(userId, input);
+      if (!method) {
+        await recordFailure(user.email, user.id, meta);
+        throw new UnauthorizedError('That code is not valid');
+      }
+
+      await redis.del(key, `${key}:tries`, failKey(user.email));
+      await recordAudit(
+        prisma,
+        { ...meta, actorId: userId, action: 'auth.login', metadata: { method } },
+        log,
+      );
+      if (method === 'recovery') {
+        await recordAudit(
+          prisma,
+          { ...meta, actorId: userId, action: 'auth.2fa_recovery_used' },
+          log,
+        );
+      }
+      const tokens = await issueTokens(userId, randomUUID(), meta);
       return { user: toPublicUser(user), ...tokens };
     },
 

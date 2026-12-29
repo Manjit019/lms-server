@@ -84,6 +84,13 @@ async function liveNotices(
   }));
 }
 
+const securityNotice =
+  (type: NotificationType, title: string, body: string): Handler =>
+  async (_db, event) => {
+    const { userId } = event.payload as { userId: string };
+    return [{ userId, type, title, body, dedupeKey: dedupe(event, type, userId) }];
+  };
+
 export const EVENT_HANDLERS: Record<string, Handler> = {
   'enrollment.created': async (db, event) => {
     const p = payloadOf<'enrollment.created'>(event);
@@ -456,4 +463,20 @@ export const EVENT_HANDLERS: Record<string, Handler> = {
       title: `Cancelled: ${title}`,
       body: 'This live class has been cancelled.',
     })),
+
+  'account.2fa_enabled': securityNotice(
+    'account.2fa_enabled',
+    'Two-factor authentication was turned on',
+    'Your account now asks for a code when you sign in. Keep your recovery codes somewhere safe.',
+  ),
+  'account.2fa_disabled': securityNotice(
+    'account.2fa_disabled',
+    'Two-factor authentication was turned off',
+    'If this was not you, reset your password and contact your administrator right away.',
+  ),
+  'account.locked': securityNotice(
+    'account.locked',
+    'Your account was temporarily locked',
+    'There were too many failed sign-in attempts. If this was not you, consider changing your password.',
+  ),
 };

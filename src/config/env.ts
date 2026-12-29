@@ -64,6 +64,10 @@ const schema = z.object({
   EGRESS_S3_SECRET: z.string().optional(),
   EGRESS_S3_REGION: z.string().default('us-east-1'),
   RECORDING_RETENTION_DAYS: z.coerce.number().int().min(0).default(90), // 0 keeps recordings forever
+
+  TWO_FACTOR_KEY: z.string().min(32),
+  LOGIN_MAX_FAILURES: z.coerce.number().int().min(3).default(5),
+  LOGIN_LOCK_MINUTES: z.coerce.number().int().min(1).default(15),
 });
 
 export const env = schema.parse(process.env);

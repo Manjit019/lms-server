@@ -14,6 +14,7 @@ import {
 import { requireCourseStaff, type Ctx } from '../certificates/certificates.core.js';
 import { resolveSettings, type SettingsOverrides } from '../settings/settings.registry.js';
 import { roomName } from './live.rooms.js';
+import { recordAudit } from '../audit/audit.js';
 
 const PLAYBACK_SECONDS = 60 * 60;
 const ACTIVE = ['STARTING', 'RECORDING', 'PROCESSING'] as const;
@@ -130,6 +131,14 @@ export function createRecordingService(deps: {
           },
         });
 
+        await recordAudit(db, {
+          orgId: ctx.orgId,
+          actorId: ctx.userId,
+          action: 'recording.started',
+          targetType: 'recording',
+          targetId: id,
+        });
+
         const room = roomName(ctx.orgId, sessionId);
         try {
           const { egressId } = await livekit.startRecording(room, fileKey);
@@ -244,6 +253,14 @@ export function createRecordingService(deps: {
         if (recording.status === 'READY') {
           await storage.delete(recording.fileKey).catch(() => undefined); // the orphan sweeper catches leftovers
         }
+        await recordAudit(db, {
+          orgId: ctx.orgId,
+          actorId: ctx.userId,
+          action: 'recording.deleted',
+          targetType: 'recording',
+          targetId: recordingId,
+        });
+
         return { ok: true as const };
       });
     },
