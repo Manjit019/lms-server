@@ -108,6 +108,13 @@ export const NOTIFICATION_TYPES = {
     defaults: { inApp: true, email: false },
     mandatory: false,
   },
+
+  'badge.earned': {
+    category: 'Achievements',
+    label: 'You earn a badge',
+    defaults: { inApp: true, email: false },
+    mandatory: false,
+  },
 } as const satisfies Record<string, TypeDefinition>;
 
 export type NotificationType = keyof typeof NOTIFICATION_TYPES;

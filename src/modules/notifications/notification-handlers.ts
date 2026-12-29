@@ -1,5 +1,6 @@
 import type { Db } from '../../shared/db/tenant.js';
 import type { EventMap } from '../events/events.js';
+import { BADGES } from '../gamification/badges.js';
 import type { NotificationType } from './notification-types.js';
 
 export type EventRow = {
@@ -399,6 +400,22 @@ export const EVENT_HANDLERS: Record<string, Handler> = {
         link: `/orgs/${event.orgId}/analytics/exports`,
         orgId: event.orgId,
         dedupeKey: dedupe(event, 'export.ready', report.requestedById),
+      },
+    ];
+  },
+  'badge.earned': async (_db, event) => {
+    const p = payloadOf<'badge.earned'>(event);
+    const badge = BADGES.find((b) => b.id === p.badgeId);
+    if (!badge) return [];
+    return [
+      {
+        userId: p.userId,
+        type: 'badge.earned' as const,
+        title: `Badge earned: ${badge.name}`,
+        body: badge.description,
+        link: `/orgs/${event.orgId}/achievements`,
+        orgId: event.orgId,
+        dedupeKey: dedupe(event, 'badge.earned', p.userId),
       },
     ];
   },

@@ -49,6 +49,7 @@ export type EventMap = {
   'certificate.issued': { certificateId: string };
   'certificate.revoked': { certificateId: string };
   'export.ready': { exportId: string };
+  'badge.earned': { userId: string; badgeId: string };
 };
 
 type EventDb = Pick<PrismaClient, 'domainEvent'>;

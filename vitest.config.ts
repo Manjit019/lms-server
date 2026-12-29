@@ -6,6 +6,9 @@ config({ path: '.env.test' });
 export default defineConfig({
   test: {
     setupFiles: ['src/tests/setup.ts'],
+    fileParallelism: false,
+    maxWorkers: 1,
+    isolate: true,
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],

@@ -38,6 +38,11 @@ export const SECTIONS = {
     .partial()
     .strict(),
 
+  gamification: z.object({
+    enabled: z.boolean().default(true),
+    leaderboards: z.boolean().default(true),
+  }),
+
   catalog: z
     .object({
       publicCatalog: z.boolean(),
@@ -66,6 +71,7 @@ export const DEFAULTS: OrgSettings = {
   locale: { timezone: 'UTC', language: 'en' },
   contact: { supportEmail: null, website: null },
   enrollment: { selfEnrollment: true, requireVerifiedEmail: false },
+  gamification: { enabled: true, leaderboards: true },
   catalog: { publicCatalog: false, reviewsEnabled: true },
   messaging: { enabled: true, learnerToLearner: false },
 };

@@ -194,6 +194,10 @@ model User {
   certificates Certificate[] @relation("CertificateHolder")
   reportExports ReportExport[] @relation("ExportRequester")
 
+  xpEntries            XpEntry[]
+  userBadges           UserBadge[]
+  gamificationProfiles GamificationProfile[]
+
   @@map("users")
 }
 
@@ -254,6 +258,10 @@ model Organization {
 
   orgDailyStats OrgDailyStat[]
   reportExports ReportExport[]
+
+  xpEntries            XpEntry[]
+  userBadges           UserBadge[]
+  gamificationProfiles GamificationProfile[]
 
   @@map("organizations")
 }
@@ -1212,3 +1220,48 @@ model ReportExport {
   @@map("report_exports")
 }
 
+model XpEntry {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  orgId     String   @map("org_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  points    Int
+  reason    String
+  sourceKey String   @map("source_key")
+  courseId  String?  @map("course_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, userId, sourceKey])
+  @@index([orgId, createdAt])
+  @@index([userId, createdAt])
+  @@index([courseId, createdAt])
+  @@map("xp_entries")
+}
+
+model UserBadge {
+  orgId     String   @map("org_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  badgeId   String   @map("badge_id")
+  awardedAt DateTime @default(now()) @map("awarded_at")
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([orgId, userId, badgeId])
+  @@index([userId])
+  @@map("user_badges")
+}
+
+model GamificationProfile {
+  orgId               String  @map("org_id") @db.Uuid
+  userId              String  @map("user_id") @db.Uuid
+  showOnLeaderboards  Boolean @default(true) @map("show_on_leaderboards")
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([orgId, userId])
+  @@map("gamification_profiles")
+}
