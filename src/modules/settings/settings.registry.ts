@@ -62,6 +62,7 @@ export const SECTIONS = {
 
   live: z.object({
     recordingEnabled: z.boolean().default(false),
+    streamingEnabled: z.boolean().default(false),
   }),
 };
 
@@ -78,7 +79,7 @@ export const DEFAULTS: OrgSettings = {
   gamification: { enabled: true, leaderboards: true },
   catalog: { publicCatalog: false, reviewsEnabled: true },
   messaging: { enabled: true, learnerToLearner: false },
-  live: { recordingEnabled: false },
+  live: { recordingEnabled: false, streamingEnabled: false },
 };
 
 export const setSchema = z.object(SECTIONS).partial().strict();

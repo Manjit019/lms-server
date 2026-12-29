@@ -172,6 +172,7 @@ enum LiveSessionStatus {
 enum LiveSessionMode {
   LECTURE
   DISCUSSION
+  BROADCAST
 
   @@map("live_session_mode")
 }
@@ -191,6 +192,16 @@ enum LiveRecordingStatus {
   FAILED
 
   @@map("live_recording_status")
+}
+
+enum LiveStreamStatus {
+  STARTING
+  LIVE
+  ENDING
+  ENDED
+  FAILED
+
+  @@map("live_stream_status")
 }
 
 model User {
@@ -304,6 +315,7 @@ model Organization {
   livePolls     LivePoll[]
   livePollVotes LivePollVote[]
   liveRecordings LiveRecording[]
+  liveStreams     LiveStream[]
 
   @@map("organizations")
 }
@@ -1337,6 +1349,7 @@ model LiveSession {
   host       User?            @relation("LiveHost", fields: [hostId], references: [id], onDelete: SetNull)
   attendance LiveAttendance[]
   recordings  LiveRecording[]
+  streams     LiveStream[]
 
   @@unique([id, orgId])
   @@index([orgId, startsAt])
@@ -1422,4 +1435,24 @@ model LiveRecording {
   @@index([orgId, startedAt])
   @@index([lessonId])
   @@map("live_recordings")
+}
+
+model LiveStream {
+  id            String           @id @default(uuid(7)) @db.Uuid
+  orgId         String           @map("org_id") @db.Uuid
+  sessionId     String           @map("session_id") @db.Uuid
+  egressId      String           @unique @map("egress_id")
+  startedById   String?          @map("started_by_id") @db.Uuid
+  status        LiveStreamStatus @default(STARTING)
+  dirKey        String           @map("dir_key")
+  uniqueViewers Int              @default(0) @map("unique_viewers")
+  error         String?
+  startedAt     DateTime         @default(now()) @map("started_at")
+  endedAt       DateTime?        @map("ended_at")
+
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  session LiveSession  @relation(fields: [sessionId, orgId], references: [id, orgId], onDelete: Cascade)
+
+  @@index([sessionId, startedAt])
+  @@map("live_streams")
 }

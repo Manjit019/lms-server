@@ -48,7 +48,7 @@ export const liveWebhookRoutes: FastifyPluginAsync = async (app) => {
             return reply.status(200).send({ ok: true });
           }
         }
-        await applyLiveWebhook(app.prisma, event);
+        await applyLiveWebhook(app.prisma, event, app.redis);
       } catch (err) {
         await app.redis.del(key); // let LiveKit retry
         throw err;

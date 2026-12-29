@@ -3,7 +3,7 @@ import { withTenant } from '../../shared/db/tenant.js';
 import type { JobContext } from '../context.js';
 
 const KEY_PATTERN =
-  /^orgs\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(attachments|branding|courses|certificates|exports|recordings)\//;
+  /^orgs\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(attachments|branding|courses|certificates|exports|recordings|streams)\//;
 
 const PAGE_SIZE = 500;
 const MAX_PAGES = 200; // bounds one run; the next night continues
@@ -26,6 +26,8 @@ async function isReferenced(ctx: JobContext, orgId: string, kind: string, key: s
         return db.reportExport.findFirst({ where: { fileKey: key }, select: { id: true } });
       case 'recordings':
         return db.liveRecording.findFirst({ where: { fileKey: key }, select: { id: true } });
+      case 'streams':
+        return Promise.resolve(null); // segments are temporary;
       default:
         return db.attachment.findFirst({ where: { storageKey: key }, select: { id: true } });
     }

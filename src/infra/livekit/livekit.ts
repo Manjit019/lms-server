@@ -25,6 +25,7 @@ import {
   EncodedFileType,
   RoomServiceClient,
   S3Upload,
+  SegmentedFileOutput,
   type TrackSource,
   WebhookReceiver,
 } from 'livekit-server-sdk';
@@ -89,6 +90,7 @@ export interface LiveKitService {
   recording: boolean; // whether this server can record
   startRecording(room: string, filepath: string): Promise<{ egressId: string }>;
   stopRecording(egressId: string): Promise<void>;
+  startStream(room: string, dir: string): Promise<{ egressId: string }>; // HLS segments into `dir`
 }
 
 const HAND = 'hand';
@@ -269,6 +271,35 @@ export function createLiveKit(config: {
       return { egressId: info.egressId };
     },
 
+    async startStream(room, dir) {
+      const target = config.recording;
+      if (!target)
+        throw new AppError(
+          503,
+          'STREAMING_UNAVAILABLE',
+          'Streaming is not configured on this server',
+        );
+      const segments = new SegmentedFileOutput({
+        filenamePrefix: `${dir}/seg`,
+        playlistName: 'index.m3u8',
+        livePlaylistName: 'live.m3u8', // a sliding window of the last few segments
+        segmentDuration: 4,
+        output: {
+          case: 's3',
+          value: new S3Upload({
+            accessKey: target.accessKey,
+            secret: target.secret,
+            region: target.region,
+            endpoint: target.endpoint,
+            bucket: target.bucket,
+            forcePathStyle: true,
+          }),
+        },
+      });
+      const info = await egress.startRoomCompositeEgress(room, { segments }, { layout: 'speaker' });
+      return { egressId: info.egressId };
+    },
+
     async stopRecording(egressId) {
       await egress.stopEgress(egressId);
     },
@@ -294,6 +325,7 @@ export function createDisabledLiveKit(): LiveKitService {
     sendData: async () => unavailable(),
     startRecording: async () => unavailable(),
     stopRecording: async () => unavailable(),
+    startStream: async () => unavailable(),
   };
 }
 
@@ -309,6 +341,7 @@ export type FakeLiveKit = LiveKitService & {
   addParticipant(room: string, identity: string, name: string): void;
   recordings: { room: string; filepath: string; egressId: string }[];
   stopped: string[];
+  streams: { room: string; dir: string; egressId: string }[];
 };
 
 export function createFakeLiveKit(): FakeLiveKit {
@@ -328,6 +361,7 @@ export function createFakeLiveKit(): FakeLiveKit {
     recording: true,
     recordings: [],
     stopped: [],
+    streams: [],
     addParticipant(room, identity, name) {
       const list = participants.get(room) ?? [];
       list.push({
@@ -363,6 +397,7 @@ export function createFakeLiveKit(): FakeLiveKit {
       if (change.canPublishData !== undefined) p.canPublishData = change.canPublishData;
       if (change.handRaisedAt !== undefined) p.handRaisedAt = change.handRaisedAt;
     },
+
     async muteParticipant(room, identity) {
       const p = find(room, identity);
       if (!p) return 0;
@@ -389,6 +424,11 @@ export function createFakeLiveKit(): FakeLiveKit {
     },
     async stopRecording(egressId) {
       fake.stopped.push(egressId);
+    },
+    async startStream(room, dir) {
+      const egressId = `EG_STREAM_${fake.streams.length + 1}_${Math.random().toString(36).slice(2, 8)}`;
+      fake.streams.push({ room, dir, egressId });
+      return { egressId };
     },
   };
   return fake;

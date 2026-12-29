@@ -46,7 +46,7 @@ type Input = {
   description?: string;
   startsAt: Date;
   durationMinutes: number;
-  mode: 'LECTURE' | 'DISCUSSION';
+  mode: 'LECTURE' | 'DISCUSSION' | 'BROADCAST';
   maxParticipants: number;
 };
 
@@ -251,6 +251,10 @@ export function createLiveService(deps: {
       }
       const promoted = (await redis.sismember(`live:speakers:${session.id}`, ctx.userId)) === 1;
 
+      if (!staff && session.mode === 'BROADCAST' && !promoted) {
+        throw new ConflictError('This session is a broadcast. Watch the stream instead.');
+      }
+
       const room = roomName(ctx.orgId, session.id);
       await livekit.ensureRoom(room, {
         maxParticipants: session.maxParticipants,
@@ -327,11 +331,13 @@ export function createLiveService(deps: {
               ? Math.floor((Date.now() - row.openedAt.getTime()) / 1000)
               : 0;
           const seconds = (row?.totalSeconds ?? 0) + live;
+          const attendedSeconds = session.mode === 'BROADCAST' ? 120 : ATTENDED_SECONDS;
+
           return {
             userId: l.userId,
             name: l.membership.user.name,
             email: l.membership.user.email,
-            attended: (row?.joinCount ?? 0) > 0 && seconds >= ATTENDED_SECONDS,
+            attended: (row?.joinCount ?? 0) > 0 && seconds >= attendedSeconds,
             minutes: Math.round(seconds / 60),
             attendancePercent: Math.min(100, Math.round((seconds * 100) / planned)),
             joinCount: row?.joinCount ?? 0,

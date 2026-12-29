@@ -12,7 +12,7 @@ export const createSessionBodySchema = z.object({
   description: z.string().trim().max(2000).optional(),
   startsAt: z.coerce.date(),
   durationMinutes: int.min(15).max(480),
-  mode: z.enum(['LECTURE', 'DISCUSSION']).default('LECTURE'),
+  mode: z.enum(['LECTURE', 'DISCUSSION', 'BROADCAST']).default('LECTURE'),
   maxParticipants: int.min(2).max(500).default(100),
 });
 
@@ -32,7 +32,7 @@ export const sessionSchema = z.object({
   description: z.string().nullable(),
   startsAt: z.string(),
   endsAt: z.string(),
-  mode: z.enum(['LECTURE', 'DISCUSSION']),
+  mode: z.enum(['LECTURE', 'DISCUSSION', 'BROADCAST']),
   maxParticipants: int,
   chatEnabled: z.boolean(),
   status: z.enum(['SCHEDULED', 'LIVE', 'ENDED', 'CANCELLED']),

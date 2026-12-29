@@ -45,13 +45,13 @@ export async function liveMaintenance(ctx: Pick<JobContext, 'prisma' | 'log'>) {
         });
       }
 
-      // Recordings whose final webhook never arrived
-      await db.liveRecording.updateMany({
+      // Streams whose final webhook never arrived
+      await db.liveStream.updateMany({
         where: {
-          status: { in: ['STARTING', 'RECORDING', 'PROCESSING'] },
-          startedAt: { lt: new Date(now.getTime() - 6 * 60 * MIN) },
+          status: { in: ['STARTING', 'LIVE', 'ENDING'] },
+          startedAt: { lt: new Date(now.getTime() - 8 * 60 * MIN) },
         },
-        data: { status: 'FAILED', error: 'Timed out waiting for the recorder', endedAt: now },
+        data: { status: 'FAILED', error: 'Timed out waiting for the streamer', endedAt: now },
       });
     });
   }

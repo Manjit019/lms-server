@@ -186,7 +186,7 @@ export function createLiveRoomService(deps: {
         const room = roomName(ctx.orgId, sessionId);
         await redis.srem(speakersKey(sessionId), userId);
         // In discussion mode everyone may speak, so only lecture-mode speakers are demoted
-        if (session.mode === 'LECTURE') {
+        if (session.mode !== 'DISCUSSION') {
           await inRoom(room, userId);
           await livekit.setParticipant(room, userId, { canPublish: false });
           await livekit.sendData(room, 'speaker', { type: 'demoted' }, [userId]);
