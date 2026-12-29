@@ -16,7 +16,7 @@ import {
 
 export const liveRoutes: FastifyPluginAsyncZod = async (app) => {
   app.addHook('onRequest', app.authenticate);
-  const service = createLiveService({ prisma: app.prisma, livekit: app.livekit });
+  const service = createLiveService({ prisma: app.prisma, livekit: app.livekit, redis: app.redis });
 
   const security = [{ bearerAuth: [] }];
   const tags = ['live'];

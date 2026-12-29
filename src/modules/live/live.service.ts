@@ -1,8 +1,14 @@
+import { type FastifyInstance } from 'fastify';
 import type { LiveSession, PrismaClient } from '../../generated/prisma/client.js';
 import type { LiveKitService } from '../../infra/livekit/livekit.js';
 import { roleRank } from '../../shared/auth/permissions.js';
 import { withTenant, type Db } from '../../shared/db/tenant.js';
-import { BadRequestError, ConflictError, NotFoundError } from '../../shared/errors/app-error.js';
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from '../../shared/errors/app-error.js';
 import { requireCourseStaff, type Ctx } from '../certificates/certificates.core.js';
 import { recordEvent } from '../events/events.js';
 import { closeOpenIntervals } from './live.attendance.js';
@@ -28,6 +34,7 @@ const view = (s: WithCourse) => ({
   startsAt: s.startsAt.toISOString(),
   endsAt: s.endsAt.toISOString(),
   mode: s.mode,
+  chatEnabled: s.chatEnabled,
   maxParticipants: s.maxParticipants,
   status: s.status,
   startedAt: s.startedAt?.toISOString() ?? null,
@@ -43,8 +50,12 @@ type Input = {
   maxParticipants: number;
 };
 
-export function createLiveService(deps: { prisma: PrismaClient; livekit: LiveKitService }) {
-  const { prisma, livekit } = deps;
+export function createLiveService(deps: {
+  prisma: PrismaClient;
+  livekit: LiveKitService;
+  redis: FastifyInstance['redis'];
+}) {
+  const { prisma, livekit, redis } = deps;
   const run = <T>(ctx: Ctx, fn: (db: Db) => Promise<T>) => withTenant(prisma, ctx.orgId, fn);
 
   async function isStaff(db: Db, ctx: Ctx, courseId: string) {
@@ -235,22 +246,29 @@ export function createLiveService(deps: { prisma: PrismaClient; livekit: LiveKit
       if (now > session.endsAt.getTime() + GRACE_MIN * MIN)
         throw new ConflictError('This session has ended');
 
+      if ((await redis.sismember(`live:banned:${session.id}`, ctx.userId)) === 1) {
+        throw new ForbiddenError('You were removed from this session');
+      }
+      const promoted = (await redis.sismember(`live:speakers:${session.id}`, ctx.userId)) === 1;
+
       const room = roomName(ctx.orgId, session.id);
       await livekit.ensureRoom(room, {
         maxParticipants: session.maxParticipants,
         emptyTimeoutSeconds: 10 * 60,
       });
 
-      const canPublish = staff || session.mode === 'DISCUSSION';
+      const canPublish = staff || session.mode === 'DISCUSSION' || promoted;
       const token = await livekit.createToken({
         roomName: room,
         identity: ctx.userId,
         name,
         canPublish,
+        canPublishData: staff || session.chatEnabled,
         admin: staff,
         ttlSeconds: TOKEN_SECONDS,
         metadata: JSON.stringify({ role: staff ? 'host' : 'participant' }),
       });
+
       return {
         url: livekit.url,
         token,

@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { applyLiveWebhook } from './live.attendance.js';
+import { parseRoomName } from './live.rooms.js';
 
 // LiveKit posts raw JSON as application/webhook+json. The signature covers the exact
 // bytes, so the body is kept as a string.
@@ -34,6 +35,19 @@ export const liveWebhookRoutes: FastifyPluginAsync = async (app) => {
       if (!fresh) return reply.status(200).send({ ok: true });
 
       try {
+        // A removed person can reconnect with an unexpired token. Remove them again.
+        if (event.event === 'participant_joined' && event.identity && event.roomName) {
+          const room = parseRoomName(event.roomName);
+          if (
+            room &&
+            (await app.redis.sismember(`live:banned:${room.sessionId}`, event.identity)) === 1
+          ) {
+            await app.livekit
+              .removeParticipant(event.roomName, event.identity)
+              .catch(() => undefined);
+            return reply.status(200).send({ ok: true });
+          }
+        }
         await applyLiveWebhook(app.prisma, event);
       } catch (err) {
         await app.redis.del(key); // let LiveKit retry

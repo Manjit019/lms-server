@@ -1,4 +1,28 @@
-import { AccessToken, RoomServiceClient, WebhookReceiver } from 'livekit-server-sdk';
+//     async verifyWebhook(body) {
+//       const event: unknown = JSON.parse(body);
+
+//       if (
+//         !event ||
+//         typeof event !== 'object' ||
+//         Array.isArray(event) ||
+//         typeof (event as Record<string, unknown>).id !== 'string' ||
+//         typeof (event as Record<string, unknown>).event !== 'string'
+//       ) {
+//         throw new Error('Invalid webhook payload');
+//       }
+
+//       return event as LiveWebhook;
+//     },
+//   };
+// }
+
+import {
+  AccessToken,
+  DataPacket_Kind,
+  RoomServiceClient,
+  type TrackSource,
+  WebhookReceiver,
+} from 'livekit-server-sdk';
 import { AppError } from '../../shared/errors/app-error.js';
 
 export type TokenOptions = {
@@ -6,6 +30,7 @@ export type TokenOptions = {
   identity: string;
   name: string;
   canPublish: boolean;
+  canPublishData: boolean;
   admin: boolean;
   ttlSeconds: number;
   metadata?: string;
@@ -21,6 +46,22 @@ export type LiveWebhook = {
   at: number; // ms since epoch
 };
 
+export type ParticipantView = {
+  identity: string;
+  name: string;
+  joinedAt: number; // ms
+  handRaisedAt: number | null; // ms, null when the hand is down
+  canPublish: boolean;
+  canPublishData: boolean;
+  tracks: { sid: string; muted: boolean }[];
+};
+
+export type ParticipantChange = {
+  canPublish?: boolean;
+  canPublishData?: boolean;
+  handRaisedAt?: number | null;
+};
+
 export interface LiveKitService {
   enabled: boolean;
   url: string;
@@ -28,7 +69,14 @@ export interface LiveKitService {
   ensureRoom(name: string, options: RoomOptions): Promise<void>;
   deleteRoom(name: string): Promise<void>;
   verifyWebhook(body: string, authorization: string | undefined): Promise<LiveWebhook>;
+  listParticipants(room: string): Promise<ParticipantView[]>;
+  setParticipant(room: string, identity: string, change: ParticipantChange): Promise<void>;
+  muteParticipant(room: string, identity: string): Promise<number>; // returns how many tracks were muted
+  removeParticipant(room: string, identity: string): Promise<void>;
+  sendData(room: string, topic: string, payload: unknown, to?: string[]): Promise<void>;
 }
+
+const HAND = 'hand';
 
 export function createLiveKit(config: {
   url: string;
@@ -37,6 +85,19 @@ export function createLiveKit(config: {
 }): LiveKitService {
   const rooms = new RoomServiceClient(config.url, config.apiKey, config.apiSecret);
   const receiver = new WebhookReceiver(config.apiKey, config.apiSecret);
+
+  const toView = (p: Awaited<ReturnType<RoomServiceClient['getParticipant']>>): ParticipantView => {
+    const hand = Number(p.attributes?.[HAND] ?? '');
+    return {
+      identity: p.identity,
+      name: p.name,
+      joinedAt: Number(p.joinedAt) * 1000,
+      handRaisedAt: Number.isFinite(hand) && hand > 0 ? hand : null,
+      canPublish: p.permission?.canPublish ?? false,
+      canPublishData: p.permission?.canPublishData ?? false,
+      tracks: p.tracks.map((t) => ({ sid: t.sid, muted: t.muted })),
+    };
+  };
 
   return {
     enabled: true,
@@ -54,14 +115,13 @@ export function createLiveKit(config: {
         room: o.roomName,
         canPublish: o.canPublish,
         canSubscribe: true,
-        canPublishData: true,
+        canPublishData: o.canPublishData,
         roomAdmin: o.admin,
       });
       return token.toJwt();
     },
 
     async ensureRoom(name, o) {
-      // Creating a room that already exists returns the existing one
       await rooms.createRoom({
         name,
         maxParticipants: o.maxParticipants,
@@ -84,6 +144,64 @@ export function createLiveKit(config: {
         at: seconds > 0 ? seconds * 1000 : Date.now(),
       };
     },
+
+    async listParticipants(room) {
+      return (await rooms.listParticipants(room)).map(toView);
+    },
+
+    async setParticipant(room: string, identity: string, change: ParticipantChange): Promise<void> {
+      const options: {
+        attributes?: Record<string, string>;
+        permission?: {
+          canSubscribe: boolean;
+          canPublish: boolean;
+          canPublishData: boolean;
+          canPublishSources: TrackSource[];
+        };
+      } = {};
+
+      if (change.handRaisedAt !== undefined) {
+        options.attributes = {
+          [HAND]: change.handRaisedAt === null ? '' : String(change.handRaisedAt),
+        };
+      }
+
+      if (change.canPublish !== undefined || change.canPublishData !== undefined) {
+        const current = await rooms.getParticipant(room, identity);
+
+        options.permission = {
+          canSubscribe: true,
+          canPublish: change.canPublish ?? current.permission?.canPublish ?? false,
+          canPublishData: change.canPublishData ?? current.permission?.canPublishData ?? false,
+          canPublishSources: current.permission?.canPublishSources ?? [],
+        };
+      }
+
+      await rooms.updateParticipant(room, identity, options);
+    },
+    async muteParticipant(room, identity) {
+      const participant = await rooms.getParticipant(room, identity);
+      let muted = 0;
+      for (const track of participant.tracks) {
+        if (track.muted) continue;
+        await rooms.mutePublishedTrack(room, identity, track.sid, true);
+        muted += 1;
+      }
+      return muted;
+    },
+
+    async removeParticipant(room, identity) {
+      await rooms.removeParticipant(room, identity);
+    },
+
+    async sendData(room, topic, payload, to) {
+      await rooms.sendData(
+        room,
+        new TextEncoder().encode(JSON.stringify(payload)),
+        DataPacket_Kind.RELIABLE,
+        { topic, ...(to && { destinationIdentities: to }) },
+      );
+    },
   };
 }
 
@@ -98,43 +216,93 @@ export function createDisabledLiveKit(): LiveKitService {
     ensureRoom: async () => unavailable(),
     deleteRoom: async () => unavailable(),
     verifyWebhook: async () => unavailable(),
+    listParticipants: async () => unavailable(),
+    setParticipant: async () => unavailable(),
+    muteParticipant: async () => unavailable(),
+    removeParticipant: async () => unavailable(),
+    sendData: async () => unavailable(),
   };
 }
 
-// For tests: no network, tokens are readable, webhooks are trusted JSON
-export type FakeLiveKit = LiveKitService & { rooms: string[]; deleted: string[] };
+// For tests: no network. Tokens are readable, webhooks are trusted JSON, and the room's
+// participants are whatever the test adds.
+export type FakeLiveKit = LiveKitService & {
+  rooms: string[];
+  deleted: string[];
+  removed: string[];
+  muted: string[];
+  sent: { room: string; topic: string; payload: unknown; to?: string[] }[];
+  participants: Map<string, ParticipantView[]>;
+  addParticipant(room: string, identity: string, name: string): void;
+};
 
 export function createFakeLiveKit(): FakeLiveKit {
-  const rooms: string[] = [];
-  const deleted: string[] = [];
-  return {
+  const participants = new Map<string, ParticipantView[]>();
+  const find = (room: string, identity: string) =>
+    participants.get(room)?.find((p) => p.identity === identity);
+
+  const fake: FakeLiveKit = {
     enabled: true,
     url: 'ws://fake.livekit.test',
-    rooms,
-    deleted,
+    rooms: [],
+    deleted: [],
+    removed: [],
+    muted: [],
+    sent: [],
+    participants,
+    addParticipant(room, identity, name) {
+      const list = participants.get(room) ?? [];
+      list.push({
+        identity,
+        name,
+        joinedAt: Date.now(),
+        handRaisedAt: null,
+        canPublish: false,
+        canPublishData: true,
+        tracks: [{ sid: `TR_${identity}`, muted: false }],
+      });
+      participants.set(room, list);
+    },
     async createToken(o) {
       return `fake.${Buffer.from(JSON.stringify(o)).toString('base64url')}`;
     },
     async ensureRoom(name) {
-      rooms.push(name);
+      fake.rooms.push(name);
     },
     async deleteRoom(name) {
-      deleted.push(name);
+      fake.deleted.push(name);
     },
     async verifyWebhook(body) {
-      const event: unknown = JSON.parse(body);
-
-      if (
-        !event ||
-        typeof event !== 'object' ||
-        Array.isArray(event) ||
-        typeof (event as Record<string, unknown>).id !== 'string' ||
-        typeof (event as Record<string, unknown>).event !== 'string'
-      ) {
-        throw new Error('Invalid webhook payload');
-      }
-
-      return event as LiveWebhook;
+      return JSON.parse(body) as LiveWebhook;
+    },
+    async listParticipants(room) {
+      return (participants.get(room) ?? []).map((p) => ({ ...p, tracks: [...p.tracks] }));
+    },
+    async setParticipant(room, identity, change) {
+      const p = find(room, identity);
+      if (!p) return;
+      if (change.canPublish !== undefined) p.canPublish = change.canPublish;
+      if (change.canPublishData !== undefined) p.canPublishData = change.canPublishData;
+      if (change.handRaisedAt !== undefined) p.handRaisedAt = change.handRaisedAt;
+    },
+    async muteParticipant(room, identity) {
+      const p = find(room, identity);
+      if (!p) return 0;
+      const open = p.tracks.filter((t) => !t.muted);
+      for (const t of open) t.muted = true;
+      fake.muted.push(identity);
+      return open.length;
+    },
+    async removeParticipant(room, identity) {
+      fake.removed.push(identity);
+      participants.set(
+        room,
+        (participants.get(room) ?? []).filter((p) => p.identity !== identity),
+      );
+    },
+    async sendData(room, topic, payload, to) {
+      fake.sent.push({ room, topic, payload, to });
     },
   };
+  return fake;
 }

@@ -176,6 +176,12 @@ enum LiveSessionMode {
   @@map("live_session_mode")
 }
 
+enum LivePollStatus {
+  OPEN
+  CLOSED
+
+  @@map("live_poll_status")
+}
 
 model User {
   id           String     @id @default(uuid(7)) @db.Uuid
@@ -216,6 +222,7 @@ model User {
 
   hostedSessions LiveSession[]    @relation("LiveHost")
   liveAttendance LiveAttendance[]
+  livePollVotes LivePollVote[]
 
   @@map("users")
 }
@@ -284,6 +291,8 @@ model Organization {
 
   liveSessions   LiveSession[]
   liveAttendance LiveAttendance[]
+  livePolls     LivePoll[]
+  livePollVotes LivePollVote[]
 
   @@map("organizations")
 }
@@ -1309,6 +1318,9 @@ model LiveSession {
   createdAt       DateTime          @default(now()) @map("created_at")
   updatedAt       DateTime          @updatedAt @map("updated_at")
 
+  chatEnabled Boolean    @default(true) @map("chat_enabled")
+  polls       LivePoll[]
+
   org        Organization     @relation(fields: [orgId], references: [id], onDelete: Cascade)
   course     Course           @relation(fields: [courseId, orgId], references: [id, orgId], onDelete: Cascade)
   host       User?            @relation("LiveHost", fields: [hostId], references: [id], onDelete: SetNull)
@@ -1337,4 +1349,40 @@ model LiveAttendance {
   @@unique([sessionId, userId])
   @@index([orgId, userId])
   @@map("live_attendance")
+}
+
+model LivePoll {
+  id          String         @id @default(uuid(7)) @db.Uuid
+  orgId       String         @map("org_id") @db.Uuid
+  sessionId   String         @map("session_id") @db.Uuid
+  createdById String?        @map("created_by_id") @db.Uuid
+  question    String
+  options     String[]
+  status      LivePollStatus @default(OPEN)
+  createdAt   DateTime       @default(now()) @map("created_at")
+  closedAt    DateTime?      @map("closed_at")
+
+  org     Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  session LiveSession    @relation(fields: [sessionId, orgId], references: [id, orgId], onDelete: Cascade)
+  votes   LivePollVote[]
+
+  @@unique([id, orgId])
+  @@index([sessionId, createdAt])
+  @@map("live_polls")
+}
+
+model LivePollVote {
+  orgId       String   @map("org_id") @db.Uuid
+  pollId      String   @map("poll_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  optionIndex Int      @map("option_index")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  poll LivePoll     @relation(fields: [pollId, orgId], references: [id, orgId], onDelete: Cascade)
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([pollId, userId])
+  @@map("live_poll_votes")
 }

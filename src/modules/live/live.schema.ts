@@ -34,6 +34,7 @@ export const sessionSchema = z.object({
   endsAt: z.string(),
   mode: z.enum(['LECTURE', 'DISCUSSION']),
   maxParticipants: int,
+  chatEnabled: z.boolean(),
   status: z.enum(['SCHEDULED', 'LIVE', 'ENDED', 'CANCELLED']),
   startedAt: z.string().nullable(),
   endedAt: z.string().nullable(),
