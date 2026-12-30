@@ -5,6 +5,8 @@
 .env*
 !.env.example
 !.env.test
+.env.production
+docker/seaweedfs/s3config.prod.json
 
 dist/
 build/

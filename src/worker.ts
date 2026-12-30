@@ -31,6 +31,9 @@ import { awardGamification } from './jobs/handlers/award-gamification.js';
 import { liveMaintenance } from './jobs/handlers/live-maintenance.js';
 import { pruneRecordings } from './jobs/handlers/prune-recordings.js';
 import { pruneAudit } from './jobs/handlers/prune-audit.js';
+import { assertProductionConfig } from './config/production-check.js';
+
+assertProductionConfig();
 
 const log = pino({
   level: env.LOG_LEVEL,
@@ -64,6 +67,18 @@ const ctx: JobContext = {
 };
 
 const redis = new Redis(env.REDIS_URL);
+
+// The worker has no HTTP port, so it reports it is alive by refreshing a key;
+// the container health check reads it.
+const updateHeartbeat = () => redis.set('worker:heartbeat', String(Date.now()), 'EX', 45);
+
+void updateHeartbeat();
+
+const heartbeat = setInterval(() => {
+  void updateHeartbeat().catch((err) => {
+    log.error({ err }, 'Worker heartbeat failed');
+  });
+}, 15_000);
 
 const stopDispatcher = startLoop(
   'event-dispatcher',
@@ -222,6 +237,7 @@ log.info('Worker started');
 
 const shutdown = async (signal: string) => {
   log.info(`${signal} received, shutting down worker`);
+  clearInterval(heartbeat);
   await Promise.all([
     emailWorker.close(),
     maintenanceWorker.close(),

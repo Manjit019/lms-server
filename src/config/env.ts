@@ -68,6 +68,9 @@ const schema = z.object({
   TWO_FACTOR_KEY: z.string().min(32),
   LOGIN_MAX_FAILURES: z.coerce.number().int().min(3).default(5),
   LOGIN_LOCK_MINUTES: z.coerce.number().int().min(1).default(15),
+
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0), // proxies in front of the API: 1 behind Caddy
+  METRICS_TOKEN: z.string().min(16).optional(), // unset = /metrics is disabled
 });
 
 export const env = schema.parse(process.env);

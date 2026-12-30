@@ -11,6 +11,7 @@ import redis from './plugins/redis.js';
 import rateLimit from './plugins/rate-limit.js';
 import auth from './plugins/auth.js';
 import livekitPlugin from './plugins/livekit.js';
+import metricsPlugin from './plugins/metrics.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import tenant from './plugins/tenant.js';
 import { organizationRoutes } from './modules/organizations/organizations.routes.js';
@@ -55,9 +56,20 @@ export async function buildApp() {
       ...(env.NODE_ENV === 'development' && {
         transport: { target: 'pino-pretty' },
       }),
+      serializers: {
+        req(request) {
+          return {
+            method: request.method,
+            url: request.url.replace(/\/live-stream\/[^/]+\//, '/live-stream/[token]/'),
+            host: request.host,
+            remoteAddress: request.ip,
+          };
+        },
+      },
     },
     requestIdHeader: 'x-request-id',
     genReqId: () => randomUUID(),
+    trustProxy: env.TRUST_PROXY > 0 ? (address, hop) => hop < env.TRUST_PROXY : false,
   });
 
   app.setValidatorCompiler(validatorCompiler);
@@ -80,6 +92,7 @@ export async function buildApp() {
   await app.register(jobs);
   await app.register(realtime);
   await app.register(livekitPlugin);
+  await app.register(metricsPlugin);
 
   await app.register(healthRoutes, { prefix: '/health' });
   await app.register(authRoutes, { prefix: '/api/v1/auth' });
