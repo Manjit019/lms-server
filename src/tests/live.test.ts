@@ -251,8 +251,19 @@ describe('live sessions', () => {
       identity: null,
       at: Date.now(),
     });
+
     expect(stranger.statusCode).toBe(200);
-    expect((await webhook('not json' as unknown as object)).statusCode).toBeGreaterThanOrEqual(400);
+
+    const garbage = await app.inject({
+      method: 'POST',
+      url: '/api/v1/webhooks/livekit',
+      headers: {
+        'content-type': 'application/json',
+      },
+      payload: 'not json',
+    });
+
+    expect(garbage.statusCode).toBeGreaterThanOrEqual(400);
   });
 
   it('ends a session and disconnects everyone', async () => {
